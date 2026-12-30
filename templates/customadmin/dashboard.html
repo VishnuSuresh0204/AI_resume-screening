@@ -1,185 +1,141 @@
 {% extends 'base.html' %}
 
-{% block title %}Admin Dashboard{% endblock %}
+{% block title %}Admin Dashboard - Job Portal{% endblock %}
 
 {% block content %}
 <div class="container-xxl py-5">
     <div class="container">
-        <!-- Header Section -->
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1>Admin Dashboard</h1>
+        <div class="jp-hero-banner mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
-                <span class="me-3">Welcome, {{ request.user.full_name }}</span>
-                <a href="{% url 'logout' %}" class="btn btn-outline-danger btn-sm">Logout</a>
+                <h2 class="text-white fw-bold mb-1">Admin Dashboard</h2>
+                <p class="mb-0 opacity-75">Welcome, {{ request.user.full_name|default:request.user.username }}. Monitor candidates, companies, and job postings.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'admin_manage_companies' %}" class="btn btn-light text-primary fw-semibold">Manage Companies</a>
+                <a href="{% url 'logout' %}" class="btn btn-dark fw-semibold">Logout</a>
             </div>
         </div>
-        
-        <!-- Stats Cards -->
+
         <div class="row g-4 mb-4">
             <div class="col-md-3">
-                <div class="card bg-primary text-white h-100">
-                    <div class="card-body">
-                        <h6 class="card-title">Total Candidates</h6>
-                        <h2 class="mb-0">{{ students_count|default:"0" }}</h2>
+                <div class="card jp-stat-card h-100">
+                    <div class="card-body p-4 d-flex align-items-center">
+                        <div class="jp-icon-circle bg-primary bg-opacity-10 text-primary me-3">
+                            <i class="fas fa-user-graduate"></i>
+                        </div>
+                        <div>
+                            <h2 class="fw-bold mb-0">{{ students_count|default:"0" }}</h2>
+                            <small class="text-muted">Total Candidates</small>
+                        </div>
                     </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card bg-success text-white h-100">
-                    <div class="card-body">
-                        <h6 class="card-title">Total Companies</h6>
-                        <h2 class="mb-0">{{ companies_count|default:"0" }}</h2>
+                <div class="card jp-stat-card h-100">
+                    <div class="card-body p-4 d-flex align-items-center">
+                        <div class="jp-icon-circle bg-success bg-opacity-10 text-success me-3">
+                            <i class="fas fa-building"></i>
+                        </div>
+                        <div>
+                            <h2 class="fw-bold mb-0">{{ companies_count|default:"0" }}</h2>
+                            <small class="text-muted">Total Companies</small>
+                        </div>
                     </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card bg-info text-white h-100">
-                    <div class="card-body">
-                        <h6 class="card-title">Active Jobs</h6>
-                        <h2 class="mb-0">{{ active_jobs }}</h2>
-
+                <div class="card jp-stat-card h-100">
+                    <div class="card-body p-4 d-flex align-items-center">
+                        <div class="jp-icon-circle bg-info bg-opacity-10 text-info me-3">
+                            <i class="fas fa-briefcase"></i>
+                        </div>
+                        <div>
+                            <h2 class="fw-bold mb-0">{{ active_jobs|default:"0" }}</h2>
+                            <small class="text-muted">Active Jobs</small>
+                        </div>
                     </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card bg-warning text-dark h-100">
-                    <div class="card-body">
-                        <h6 class="card-title">Total Applications</h6>
-                        <h2 class="mb-0">{{ applications_count|default:"0" }}</h2>
+                <div class="card jp-stat-card h-100">
+                    <div class="card-body p-4 d-flex align-items-center">
+                        <div class="jp-icon-circle bg-warning bg-opacity-10 text-warning me-3">
+                            <i class="fas fa-file-alt"></i>
+                        </div>
+                        <div>
+                            <h2 class="fw-bold mb-0">{{ applications_count|default:"0" }}</h2>
+                            <small class="text-muted">Total Applications</small>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Recent Activity Section -->
-        <div class="row">
-            <div class="col-md-6 mb-4">
-                <div class="card h-100">
-                    <div class="card-header bg-light">
-                        <h5 class="mb-0">Recent Jobs</h5>
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card jp-card h-100">
+                    <div class="jp-card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold">Recent Jobs</h5>
+                        <a href="{% url 'admin_manage_jobs' %}" class="btn btn-sm btn-outline-primary">View All</a>
                     </div>
                     <div class="card-body p-0">
                         <div class="list-group list-group-flush">
                             {% if recent_jobs %}
                                 {% for job in recent_jobs %}
-                                <div class="list-group-item">
+                                <div class="list-group-item px-4 py-3">
                                     <div class="d-flex w-100 justify-content-between">
-                                        <h6 class="mb-1">{{ job.title }}</h6>
-                                        <small>{{ job.created_at|timesince }} ago</small>
+                                        <h6 class="mb-1 fw-bold text-primary">{{ job.title }}</h6>
+                                        <small class="text-muted">{{ job.created_at|timesince }} ago</small>
                                     </div>
-                                    <p class="mb-1">{{ job.company.full_name }}</p>
-                                    <small class="text-muted">{{ job.location }}</small>
+                                    <p class="mb-1 small">{{ job.company.full_name }}</p>
+                                    <small class="text-muted"><i class="fas fa-map-marker-alt me-1"></i>{{ job.location }} &bull; {{ job.job_type }}</small>
                                 </div>
                                 {% endfor %}
                             {% else %}
-                                <div class="list-group-item text-center text-muted py-4">
-                                    No jobs found.
-                                </div>
+                                <div class="list-group-item text-center text-muted py-4">No jobs found.</div>
                             {% endif %}
                         </div>
-                    </div>
-                    <div class="card-footer text-end">
-                        <a href="#" class="btn btn-sm btn-outline-primary">View All</a>
                     </div>
                 </div>
             </div>
 
-            <div class="col-md-6 mb-4">
-                <div class="card h-100">
-                    <div class="card-header bg-light">
-                        <h5 class="mb-0">Recent Applications</h5>
+            <div class="col-md-6">
+                <div class="card jp-card h-100">
+                    <div class="jp-card-header">
+                        <h5 class="mb-0 fw-bold">Recent Applications</h5>
                     </div>
                     <div class="card-body p-0">
                         <div class="list-group list-group-flush">
                             {% if recent_applications %}
                                 {% for app in recent_applications %}
-                                <div class="list-group-item">
-                                    <div class="d-flex w-100 justify-content-between">
-                                        <h6 class="mb-1">{{ app.student.full_name }}</h6>
-                                        <span class="badge bg-{{ app.status|lower|cut:' ' }}">{{ app.status }}</span>
+                                <div class="list-group-item px-4 py-3">
+                                    <div class="d-flex w-100 justify-content-between align-items-center">
+                                        <h6 class="mb-1 fw-bold">{{ app.student.full_name|default:app.name }}</h6>
+                                        <span class="badge bg-primary jp-pill">{{ app.status }}</span>
                                     </div>
-                                    <p class="mb-1">{{ app.job.title }}</p>
-                                    <small class="text-muted">{{ app.applied_at|timesince }} ago</small>
+                                    <p class="mb-1 small">{{ app.job.title }}</p>
+                                    <small class="text-muted">{{ app.applied_at|timesince }} ago &bull; Match: {{ app.match_percentage }}%</small>
                                 </div>
                                 {% endfor %}
                             {% else %}
-                                <div class="list-group-item text-center text-muted py-4">
-                                    No applications found.
-                                </div>
+                                <div class="list-group-item text-center text-muted py-4">No applications found.</div>
                             {% endif %}
                         </div>
-                    </div>
-                    <div class="card-footer text-end">
-                        <a href="#" class="btn btn-sm btn-outline-primary">View All</a>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Quick Actions -->
-        <div class="card">
-            <div class="card-header bg-light">
-                <h5 class="mb-0">Quick Actions</h5>
+        <div class="card jp-card">
+            <div class="jp-card-header">
+                <h5 class="mb-0 fw-bold">Quick Actions</h5>
             </div>
-            <div class="card-body">
-                <div class="d-flex flex-wrap gap-2">
-                    <a href="#" class="btn btn-outline-primary">Manage Users</a>
-                    <a href="{% url 'admin_manage_jobs' %}" class="btn btn-outline-secondary">View All Jobs</a>
-                    <a href="#" class="btn btn-outline-success">Add New Admin</a>
-                    <a href="#" class="btn btn-outline-info">View Reports</a>
-                </div>
+            <div class="card-body d-flex flex-wrap gap-2">
+                <a href="{% url 'admin_manage_students' %}" class="btn btn-outline-primary"><i class="fas fa-users me-1"></i>Manage Candidates</a>
+                <a href="{% url 'admin_manage_companies' %}" class="btn btn-outline-success"><i class="fas fa-building me-1"></i>Manage Companies</a>
+                <a href="{% url 'admin_manage_jobs' %}" class="btn btn-outline-info"><i class="fas fa-briefcase me-1"></i>View All Jobs</a>
             </div>
         </div>
     </div>
 </div>
-
-<style>
-/* Admin Dashboard Styles */
-.card {
-    border: none;
-    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-    transition: transform 0.2s;
-    margin-bottom: 1.5rem;
-}
-
-.card:hover {
-    transform: translateY(-2px);
-}
-
-.card .card-header {
-    font-weight: 600;
-    border-bottom: 1px solid rgba(0,0,0,.125);
-    background-color: #f8f9fa;
-}
-
-.stats-card {
-    border-left: 4px solid;
-}
-
-.stats-card .card-body {
-    padding: 1.25rem;
-}
-
-/* Status Badge Colors */
-.badge {
-    font-weight: 500;
-    padding: 0.35em 0.65em;
-}
-
-.bg-applied { background-color: #6c757d; color: white; }
-.bg-underreview { background-color: #0d6efd; color: white; }
-.bg-shortlisted { background-color: #ffc107; color: #000; }
-.bg-accepted { background-color: #198754; color: white; }
-.bg-rejected { background-color: #dc3545; color: white; }
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-    .d-flex.flex-wrap {
-        justify-content: center;
-    }
-    .btn {
-        margin-bottom: 0.5rem;
-    }
-}
-</style>
 {% endblock %}
