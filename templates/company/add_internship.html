@@ -26,12 +26,12 @@
                             <div class="row g-3">
                                 <div class="col-12">
                                     <label for="title" class="form-label fw-semibold">Job Title *</label>
-                                    <input type="text" class="form-control" id="title" name="title" placeholder="e.g., Python Backend Developer" required>
+                                    <input type="text" class="form-control" id="title" name="title" minlength="3" maxlength="200" placeholder="e.g., Python Backend Developer" required>
                                 </div>
 
                                 <div class="col-12">
                                     <label for="description" class="form-label fw-semibold">Job Description *</label>
-                                    <textarea class="form-control" id="description" name="description" rows="4" placeholder="Describe the role, responsibilities, and expectations..." required></textarea>
+                                    <textarea class="form-control" id="description" name="description" rows="4" minlength="10" placeholder="Describe the role, responsibilities, and expectations..." required></textarea>
                                 </div>
 
                                 <div class="col-12">
@@ -66,7 +66,7 @@
 
                                 <div class="col-md-4">
                                     <label for="application_deadline" class="form-label fw-semibold">Application Deadline *</label>
-                                    <input type="date" class="form-control" id="application_deadline" name="application_deadline" required>
+                                    <input type="date" class="form-control" id="application_deadline" name="application_deadline" min="{{ today|date:'Y-m-d' }}" required>
                                 </div>
 
                                 <div class="col-12 mt-4 pt-3 border-top d-flex justify-content-between">
