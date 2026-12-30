@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block title %}Candidate Dashboard - Job Portal{% endblock %}
+
+{% block content %}
+<div class="container-xxl py-5">
+    <div class="container">
+        <div class="text-center wow fadeInUp" data-wow-delay="0.1s">
+            <h1 class="mb-5">Candidate Dashboard</h1>
+            <p class="mb-4">Welcome to your dashboard. Manage your CV, profile, and job applications here.</p>
+
+            <div class="row justify-content-center">
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="mb-3">
+                                <i class="fas fa-file-upload display-4 text-primary"></i>
+                            </div>
+                            <h5 class="card-title">Upload CV / Resume</h5>
+                            <p class="card-text">
+                                {% if request.user.resume %}
+                                    <span class="badge bg-success">CV Uploaded</span><br>
+                                    <small class="text-muted">{{ request.user.resume.name }}</small>
+                                {% else %}
+                                    Upload your CV to apply for jobs
+                                {% endif %}
+                            </p>
+                            <a href="/student/uploadresume" class="btn btn-primary">
+                                <i class="fas fa-upload me-2"></i>{% if request.user.resume %}Update CV{% else %}Upload CV{% endif %}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="mb-3">
+                                <i class="fas fa-briefcase display-4 text-info"></i>
+                            </div>
+                            <h5 class="card-title">Browse Jobs</h5>
+                            <p class="card-text">Find and apply for open job opportunities</p>
+                            <a href="/jobs" class="btn btn-info text-white">
+                                <i class="fas fa-search me-2"></i>View Jobs
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
