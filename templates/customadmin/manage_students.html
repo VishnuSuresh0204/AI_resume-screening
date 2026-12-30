@@ -1,40 +1,36 @@
 {% extends 'base.html' %}
 
-{% block title %}Manage Students - Admin Panel{% endblock %}
+{% block title %}Manage Candidates - Admin Panel{% endblock %}
 
 {% block content %}
 <div class="container-xxl py-5">
     <div class="container">
-        <!-- Header Section -->
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1>Manage Students</h1>
             <div>
-                <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary me-2">
-                    <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
-                </a>
+                <h2 class="fw-bold mb-1">Manage Candidates</h2>
+                <p class="text-muted mb-0">Activate, deactivate, or remove candidate accounts.</p>
             </div>
+            <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+            </a>
         </div>
 
-        <!-- Messages -->
         {% if messages %}
-        <div class="mb-4">
             {% for message in messages %}
             <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
                 {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
             {% endfor %}
-        </div>
         {% endif %}
 
-        <!-- Students Table -->
-        <div class="card">
-            <div class="card-header bg-light">
-                <h5 class="mb-0">Student Accounts</h5>
+        <div class="card jp-card">
+            <div class="jp-card-header">
+                <h5 class="mb-0 fw-bold">Candidate Accounts</h5>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
                                 <th>Name</th>
@@ -48,43 +44,44 @@
                         <tbody>
                             {% for student in students %}
                             <tr>
-                                <td>{{ student.full_name }}</td>
+                                <td>
+                                    <strong>{{ student.full_name|default:student.username }}</strong><br>
+                                    <small class="text-muted">@{{ student.username }}</small>
+                                </td>
                                 <td>{{ student.email }}</td>
                                 <td>{{ student.phone|default:"-" }}</td>
                                 <td>
                                     {% if student.is_active %}
-                                    <span class="badge bg-success">Active</span>
+                                        <span class="badge bg-success jp-pill">Active</span>
                                     {% else %}
-                                    <span class="badge bg-danger">Inactive</span>
+                                        <span class="badge bg-danger jp-pill">Inactive</span>
                                     {% endif %}
                                 </td>
                                 <td>{{ student.date_joined|date:"M d, Y" }}</td>
                                 <td class="text-end">
                                     {% if student.is_active %}
-                                    <a href="{% url 'admin_deactivate_student' student.id %}" 
-                                       class="btn btn-sm btn-outline-warning"
-                                       onclick="return confirm('Are you sure you want to deactivate this student?')">
-                                        <i class="fas fa-ban me-1"></i> Deactivate
-                                    </a>
+                                        <a href="{% url 'admin_deactivate_student' student.id %}"
+                                           class="btn btn-sm btn-outline-warning"
+                                           onclick="return confirm('Are you sure you want to deactivate this candidate?')">
+                                            <i class="fas fa-ban me-1"></i> Deactivate
+                                        </a>
                                     {% else %}
-                                    <a href="{% url 'admin_activate_student' student.id %}" 
-                                       class="btn btn-sm btn-outline-success"
-                                       onclick="return confirm('Are you sure you want to activate this student?')">
-                                        <i class="fas fa-check me-1"></i> Activate
-                                    </a>
+                                        <a href="{% url 'admin_activate_student' student.id %}"
+                                           class="btn btn-sm btn-outline-success"
+                                           onclick="return confirm('Are you sure you want to activate this candidate?')">
+                                            <i class="fas fa-check me-1"></i> Activate
+                                        </a>
                                     {% endif %}
-                                    <a href="{% url 'admin_delete_student' student.id %}" 
+                                    <a href="{% url 'admin_delete_student' student.id %}"
                                        class="btn btn-sm btn-outline-danger"
-                                       onclick="return confirm('WARNING: This will permanently delete this student and all their data. Continue?')">
+                                       onclick="return confirm('WARNING: This will permanently delete this candidate. Continue?')">
                                         <i class="fas fa-trash-alt me-1"></i> Delete
                                     </a>
                                 </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="6" class="text-center py-4">
-                                    <div class="text-muted">No students found.</div>
-                                </td>
+                                <td colspan="6" class="text-center py-4 text-muted">No candidates found.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -94,10 +91,4 @@
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-// Add any additional JavaScript if needed
-</script>
 {% endblock %}
