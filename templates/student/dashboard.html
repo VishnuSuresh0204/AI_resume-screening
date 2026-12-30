@@ -5,48 +5,126 @@
 {% block content %}
 <div class="container-xxl py-5">
     <div class="container">
-        <div class="text-center wow fadeInUp" data-wow-delay="0.1s">
-            <h1 class="mb-5">Candidate Dashboard</h1>
-            <p class="mb-4">Welcome to your dashboard. Manage your CV, profile, and job applications here.</p>
+        <div class="jp-hero-banner mb-5 d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h2 class="text-white mb-1 fw-bold">Welcome, {{ request.user.full_name|default:request.user.username }}!</h2>
+                <p class="mb-0 opacity-75">Manage your CV, profile, and job applications from your candidate dashboard.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'student_profile' %}" class="btn btn-light text-primary fw-semibold">
+                    <i class="fas fa-user me-2"></i>View Profile
+                </a>
+                <a href="/jobs" class="btn btn-dark fw-semibold">
+                    <i class="fas fa-search me-2"></i>Browse Jobs
+                </a>
+            </div>
+        </div>
 
-            <div class="row justify-content-center">
-                <div class="col-md-6 mb-3">
-                    <div class="card h-100 shadow-sm">
-                        <div class="card-body text-center">
-                            <div class="mb-3">
-                                <i class="fas fa-file-upload display-4 text-primary"></i>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card jp-card jp-card-hover h-100">
+                    <div class="card-body p-4 text-center d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="jp-icon-circle bg-primary bg-opacity-10 text-primary mx-auto mb-3">
+                                <i class="fas fa-file-upload"></i>
                             </div>
-                            <h5 class="card-title">Upload CV / Resume</h5>
-                            <p class="card-text">
+                            <h5 class="card-title fw-bold">Upload CV / Resume</h5>
+                            <p class="card-text text-muted small">
                                 {% if request.user.resume %}
-                                    <span class="badge bg-success">CV Uploaded</span><br>
-                                    <small class="text-muted">{{ request.user.resume.name }}</small>
+                                    <span class="badge bg-success jp-pill mb-2">CV Uploaded</span><br>
+                                    <span class="text-truncate d-inline-block" style="max-width: 220px;">{{ request.user.resume.name }}</span>
                                 {% else %}
-                                    Upload your CV to apply for jobs
+                                    Upload your CV (PDF, DOCX, TXT) so companies can match your skills with NLP.
                                 {% endif %}
                             </p>
-                            <a href="/student/uploadresume" class="btn btn-primary">
-                                <i class="fas fa-upload me-2"></i>{% if request.user.resume %}Update CV{% else %}Upload CV{% endif %}
-                            </a>
                         </div>
-                    </div>
-                </div>
-
-                <div class="col-md-6 mb-3">
-                    <div class="card h-100 shadow-sm">
-                        <div class="card-body text-center">
-                            <div class="mb-3">
-                                <i class="fas fa-briefcase display-4 text-info"></i>
-                            </div>
-                            <h5 class="card-title">Browse Jobs</h5>
-                            <p class="card-text">Find and apply for open job opportunities</p>
-                            <a href="/jobs" class="btn btn-info text-white">
-                                <i class="fas fa-search me-2"></i>View Jobs
-                            </a>
-                        </div>
+                        <a href="/student/uploadresume" class="btn btn-primary mt-3">
+                            <i class="fas fa-upload me-2"></i>{% if request.user.resume %}Update CV{% else %}Upload CV{% endif %}
+                        </a>
                     </div>
                 </div>
             </div>
+
+            <div class="col-md-4">
+                <div class="card jp-card jp-card-hover h-100">
+                    <div class="card-body p-4 text-center d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="jp-icon-circle bg-info bg-opacity-10 text-info mx-auto mb-3">
+                                <i class="fas fa-briefcase"></i>
+                            </div>
+                            <h5 class="card-title fw-bold">Browse Open Jobs</h5>
+                            <p class="card-text text-muted small">Explore latest job openings filtered by title, location, and job type.</p>
+                        </div>
+                        <a href="/jobs" class="btn btn-info text-white mt-3">
+                            <i class="fas fa-search me-2"></i>View Jobs
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card jp-card jp-card-hover h-100">
+                    <div class="card-body p-4 text-center d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="jp-icon-circle bg-success bg-opacity-10 text-success mx-auto mb-3">
+                                <i class="fas fa-clipboard-check"></i>
+                            </div>
+                            <h5 class="card-title fw-bold">Applied Jobs &amp; Status</h5>
+                            <p class="card-text text-muted small">Track your submitted applications and see shortlisting updates.</p>
+                        </div>
+                        <a href="/student/applied" class="btn btn-success mt-3">
+                            <i class="fas fa-list-alt me-2"></i>My Applications
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Skill-Based Job Recommendations -->
+        <div class="mt-5">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h4 class="fw-bold mb-0"><i class="fas fa-star text-warning me-2"></i>Skill-Based Job Recommendations</h4>
+                    <small class="text-muted">Matched using your profile skills and uploaded CV.</small>
+                </div>
+                <a href="/jobs" class="btn btn-sm btn-outline-primary">Explore All Jobs</a>
+            </div>
+            {% if recommended_jobs %}
+                <div class="row g-4">
+                    {% for rec in recommended_jobs %}
+                    <div class="col-md-6">
+                        <div class="card jp-card jp-card-hover h-100">
+                            <div class="card-body p-4">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <div>
+                                        <h5 class="fw-bold text-primary mb-1">{{ rec.job.title }}</h5>
+                                        <small class="text-muted"><i class="fas fa-building me-1"></i>{{ rec.job.company.full_name }} &bull; {{ rec.job.location }}</small>
+                                    </div>
+                                    <span class="badge bg-success jp-pill">{{ rec.score }}% Match</span>
+                                </div>
+                                <div class="my-3">
+                                    <small class="text-muted d-block mb-1">Matched Skills:</small>
+                                    {% for sk in rec.matched_skills %}
+                                        <span class="badge bg-success me-1 mb-1">{{ sk }}</span>
+                                    {% endfor %}
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                                    <span class="badge bg-info">{{ rec.job.job_type }}</span>
+                                    <a href="/job/{{ rec.job.id }}" class="btn btn-sm btn-primary">View Details</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="card jp-card">
+                    <div class="card-body p-4 text-center">
+                        <p class="text-muted mb-2">Add your skills in your profile or upload your CV to receive personalized job recommendations.</p>
+                        <a href="{% url 'student_profile_edit' %}" class="btn btn-sm btn-primary">Update Profile Skills</a>
+                    </div>
+                </div>
+            {% endif %}
         </div>
     </div>
 </div>
