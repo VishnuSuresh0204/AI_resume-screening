@@ -5,126 +5,121 @@
 {% block content %}
 <div class="container-xxl py-5">
     <div class="container">
-        <div class="row g-5">
+        <div class="row g-4">
             <div class="col-lg-8">
-                <div class="wow fadeInUp" data-wow-delay="0.1s">
-                    <div class="card shadow-sm">
-                        <div class="card-body">
-                            <h1 class="card-title text-primary mb-4">{{ job.title }}</h1>
-
-                            <div class="mb-4">
-                                <h5>Company</h5>
-                                <p class="text-muted">{{ job.company.full_name }}</p>
+                <div class="card jp-card">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                            <div>
+                                <h2 class="text-primary fw-bold mb-1">{{ job.title }}</h2>
+                                <p class="text-muted mb-0"><i class="fas fa-building me-2"></i>{{ job.company.full_name }}</p>
                             </div>
+                            <span class="badge bg-info jp-pill fs-6">{{ job.job_type }}</span>
+                        </div>
 
-                            <div class="mb-4">
-                                <h5>Job Description</h5>
-                                <p>{{ job.description|linebreaks }}</p>
-                            </div>
+                        <hr>
 
-                            <div class="row mb-4">
-                                <div class="col-md-6 mb-3">
-                                    <h5>Qualification</h5>
-                                    <p><span class="badge bg-light text-dark">{{ job.qualification }}</span></p>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <h5>Experience</h5>
-                                    <p><span class="badge bg-light text-dark">{{ job.experience }}</span></p>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <h5>Location</h5>
-                                    <p><span class="badge bg-light text-dark"><i class="fa fa-map-marker-alt me-1"></i>{{ job.location }}</span></p>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <h5>Job Type</h5>
-                                    <p><span class="badge bg-info">{{ job.job_type }}</span></p>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <h5>Application Deadline</h5>
-                                    <p><span class="badge bg-warning text-dark">{{ job.application_deadline|date:"M d, Y"|default:"Open" }}</span></p>
+                        <h5 class="fw-bold mb-2">Job Description</h5>
+                        <p class="text-muted mb-4">{{ job.description|linebreaks }}</p>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <div class="jp-info-tile h-100">
+                                    <small class="text-muted d-block">Qualification</small>
+                                    <strong>{{ job.qualification }}</strong>
                                 </div>
                             </div>
-
-                            <div class="mb-4">
-                                <h5>Required Skills</h5>
-                                <div class="d-flex flex-wrap gap-2">
-                                    {% for skill in skills %}
-                                        <span class="badge bg-primary">{{ skill }}</span>
-                                    {% endfor %}
+                            <div class="col-md-6">
+                                <div class="jp-info-tile h-100">
+                                    <small class="text-muted d-block">Experience</small>
+                                    <strong>{{ job.experience }}</strong>
                                 </div>
                             </div>
-
-                            <div class="mb-4">
-                                <small class="text-muted">
-                                    <i class="fas fa-calendar me-1"></i>
-                                    Posted on {{ job.created_at|date:"M d, Y" }}
-                                </small>
+                            <div class="col-md-6">
+                                <div class="jp-info-tile h-100">
+                                    <small class="text-muted d-block">Location</small>
+                                    <strong><i class="fa fa-map-marker-alt text-danger me-1"></i>{{ job.location }}</strong>
+                                </div>
                             </div>
+                            <div class="col-md-6">
+                                <div class="jp-info-tile h-100">
+                                    <small class="text-muted d-block">Application Deadline</small>
+                                    <strong class="text-danger">{{ job.application_deadline|date:"M d, Y"|default:"Open" }}</strong>
+                                </div>
+                            </div>
+                        </div>
 
-                            <div class="d-flex gap-2">
-                                {% if has_applied %}
-                                    <span class="badge bg-warning text-dark fs-6">Already Applied</span>
-                                {% else %}
-                                    {% if request.user.is_authenticated and request.user.role == 'student' %}
-                                        {% if request.user.resume %}
-                                            <a href="/apply/{{ job.id }}" class="btn btn-primary">Apply Now</a>
-                                        {% else %}
-                                            <div class="alert alert-warning">
-                                                <i class="fas fa-exclamation-triangle me-2"></i>
-                                                <strong>Upload Resume to Apply</strong><br>
-                                                You need to upload your CV / resume before applying for jobs.
-                                                <a href="/student/uploadresume" class="btn btn-sm btn-warning mt-2">Upload Resume</a>
-                                            </div>
-                                        {% endif %}
-                                    {% else %}
-                                        <a href="/login" class="btn btn-primary">
-                                            <i class="fas fa-sign-in-alt me-2"></i>Login to Apply
+                        <h5 class="fw-bold mb-2">Required Skills</h5>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            {% for skill in skills %}
+                                <span class="badge bg-primary jp-pill">{{ skill }}</span>
+                            {% endfor %}
+                        </div>
+
+                        <div class="d-flex gap-2 flex-wrap pt-3 border-top">
+                            {% if has_applied %}
+                                <span class="badge bg-warning text-dark jp-pill fs-6"><i class="fas fa-check me-1"></i>Already Applied</span>
+                            {% else %}
+                                {% if request.user.is_authenticated and request.user.role == 'student' %}
+                                    {% if request.user.resume %}
+                                        <a href="/apply/{{ job.id }}" class="btn btn-primary px-4">
+                                            <i class="fas fa-paper-plane me-2"></i>Apply Now
                                         </a>
+                                    {% else %}
+                                        <div class="alert alert-warning w-100 mb-2">
+                                            <i class="fas fa-exclamation-triangle me-2"></i>
+                                            <strong>Upload Resume to Apply:</strong> Please upload your CV before applying for jobs.
+                                            <a href="/student/uploadresume" class="btn btn-sm btn-warning ms-2">Upload CV</a>
+                                        </div>
                                     {% endif %}
+                                {% else %}
+                                    <a href="/login" class="btn btn-primary px-4">
+                                        <i class="fas fa-sign-in-alt me-2"></i>Login to Apply
+                                    </a>
                                 {% endif %}
-                                <a href="/jobs" class="btn btn-secondary">Back to Jobs</a>
-                            </div>
+                            {% endif %}
+                            <a href="/jobs" class="btn btn-outline-secondary">Back to Jobs</a>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div class="col-lg-4">
-                <div class="wow fadeInUp" data-wow-delay="0.2s">
-                    <div class="card shadow-sm">
-                        <div class="card-body">
-                            <h5 class="card-title">Job Summary</h5>
-                            <ul class="list-unstyled mb-0">
-                                <li class="mb-2">
-                                    <i class="fas fa-building text-primary me-2"></i>
-                                    <strong>Company:</strong> {{ job.company.full_name }}
-                                </li>
-                                <li class="mb-2">
-                                    <i class="fas fa-graduation-cap text-info me-2"></i>
-                                    <strong>Qualification:</strong> {{ job.qualification }}
-                                </li>
-                                <li class="mb-2">
-                                    <i class="fas fa-briefcase text-success me-2"></i>
-                                    <strong>Experience:</strong> {{ job.experience }}
-                                </li>
-                                <li class="mb-2">
-                                    <i class="fas fa-map-marker-alt text-primary me-2"></i>
-                                    <strong>Location:</strong> {{ job.location }}
-                                </li>
-                                <li class="mb-2">
-                                    <i class="fas fa-clock text-info me-2"></i>
-                                    <strong>Job Type:</strong> {{ job.job_type }}
-                                </li>
-                                <li class="mb-2">
-                                    <i class="fas fa-calendar-times text-danger me-2"></i>
-                                    <strong>Deadline:</strong> {{ job.application_deadline|date:"M d, Y"|default:"Open" }}
-                                </li>
-                                <li class="mb-0">
-                                    <i class="fas fa-calendar text-muted me-2"></i>
-                                    <strong>Posted:</strong> {{ job.created_at|date:"M d, Y" }}
-                                </li>
-                            </ul>
-                        </div>
+                <div class="card jp-card">
+                    <div class="jp-card-header">
+                        <h5 class="mb-0 fw-bold"><i class="fas fa-info-circle text-primary me-2"></i>Job Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-unstyled mb-0">
+                            <li class="mb-3 d-flex justify-content-between">
+                                <span class="text-muted"><i class="fas fa-building text-primary me-2"></i>Company</span>
+                                <strong>{{ job.company.full_name }}</strong>
+                            </li>
+                            <li class="mb-3 d-flex justify-content-between">
+                                <span class="text-muted"><i class="fas fa-graduation-cap text-info me-2"></i>Qualification</span>
+                                <strong>{{ job.qualification }}</strong>
+                            </li>
+                            <li class="mb-3 d-flex justify-content-between">
+                                <span class="text-muted"><i class="fas fa-briefcase text-success me-2"></i>Experience</span>
+                                <strong>{{ job.experience }}</strong>
+                            </li>
+                            <li class="mb-3 d-flex justify-content-between">
+                                <span class="text-muted"><i class="fas fa-map-marker-alt text-danger me-2"></i>Location</span>
+                                <strong>{{ job.location }}</strong>
+                            </li>
+                            <li class="mb-3 d-flex justify-content-between">
+                                <span class="text-muted"><i class="fas fa-clock text-info me-2"></i>Job Type</span>
+                                <strong>{{ job.job_type }}</strong>
+                            </li>
+                            <li class="mb-3 d-flex justify-content-between">
+                                <span class="text-muted"><i class="fas fa-calendar-times text-danger me-2"></i>Deadline</span>
+                                <strong>{{ job.application_deadline|date:"M d, Y"|default:"Open" }}</strong>
+                            </li>
+                            <li class="mb-0 d-flex justify-content-between">
+                                <span class="text-muted"><i class="fas fa-calendar text-secondary me-2"></i>Posted</span>
+                                <strong>{{ job.created_at|date:"M d, Y" }}</strong>
+                            </li>
+                        </ul>
                     </div>
                 </div>
             </div>
