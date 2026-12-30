@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}Company Dashboard - Job Portal{% endblock %}
+
+{% block content %}
+<div class="container-xxl py-5">
+    <div class="container">
+        <div class="text-center wow fadeInUp" data-wow-delay="0.1s">
+            <h1 class="mb-3">Company Dashboard</h1>
+            <p class="mb-4 text-muted">Manage your job postings, extract candidate CVs with NLP, analyze skill gaps, and rank &amp; shortlist applicants.</p>
+
+            <div class="row g-4 mb-5 justify-content-center">
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm bg-light">
+                        <div class="card-body">
+                            <h2 class="text-primary mb-1">{{ total_jobs|default:0 }}</h2>
+                            <p class="text-muted mb-0">Posted Jobs</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm bg-light">
+                        <div class="card-body">
+                            <h2 class="text-info mb-1">{{ total_applicants|default:0 }}</h2>
+                            <p class="text-muted mb-0">Total Applicants</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm bg-light">
+                        <div class="card-body">
+                            <h2 class="text-success mb-1">{{ shortlisted_count|default:0 }}</h2>
+                            <p class="text-muted mb-0">Shortlisted Candidates</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row justify-content-center g-4">
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="mb-3">
+                                <i class="fas fa-plus-circle display-4 text-primary"></i>
+                            </div>
+                            <h5 class="card-title">Post New Job</h5>
+                            <p class="card-text">Create a new job listing with required skills, qualification, experience, and deadline.</p>
+                            <a href="/company/addjob" class="btn btn-primary">
+                                <i class="fas fa-plus me-2"></i>Post Job
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="mb-3">
+                                <i class="fas fa-briefcase display-4 text-success"></i>
+                            </div>
+                            <h5 class="card-title">My Jobs &amp; Rankings</h5>
+                            <p class="card-text">View your posted jobs and inspect job-wise applicant rankings &amp; skill gaps.</p>
+                            <a href="/company/jobs" class="btn btn-success">
+                                <i class="fas fa-list me-2"></i>My Jobs
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="mb-3">
+                                <i class="fas fa-users display-4 text-info"></i>
+                            </div>
+                            <h5 class="card-title">All Applicants</h5>
+                            <p class="card-text">Filter applicants by job, extract CV details using NLP, and shortlist top candidates.</p>
+                            <a href="/company/applicants/" class="btn btn-info text-white">
+                                <i class="fas fa-user-check me-2"></i>View Applicants
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
