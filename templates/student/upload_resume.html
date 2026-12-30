@@ -1,0 +1,60 @@
+﻿{% extends 'base.html' %}
+
+{% block title %}Upload Resume - Job Portal{% endblock %}
+
+{% block content %}
+<div class="container-xxl py-5">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-8 mx-auto">
+                <div class="wow fadeInUp" data-wow-delay="0.1s">
+                    <h1 class="mb-4">Upload Resume</h1>
+                    <p class="mb-4">Upload your resume to apply for jobs. Accepted formats: PDF, DOC, DOCX</p>
+                    
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                    
+                    <form method="POST" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="resume" class="form-label">Resume File *</label>
+                                <input type="file" class="form-control" id="resume" name="resume" 
+                                       accept=".pdf,.doc,.docx" required>
+                                <small class="text-muted">Maximum file size: 5MB</small>
+                            </div>
+                            
+                            <div class="col-12">
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-upload me-2"></i>Upload Resume
+                                    </button>
+                                    <a href="/student/dashboard" class="btn btn-secondary">Cancel</a>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    
+                    {% if request.user.resume %}
+                        <div class="mt-4">
+                            <h5>Current Resume</h5>
+                            <div class="alert alert-info">
+                                <i class="fas fa-file me-2"></i>
+                                <a href="{{ request.user.resume.url }}" target="_blank" class="text-decoration-none">
+                                    {{ request.user.resume.name }}
+                                </a>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
