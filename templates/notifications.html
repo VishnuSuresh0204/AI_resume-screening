@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+
+{% block title %}Notifications - Job Portal{% endblock %}
+
+{% block content %}
+<div class="container-xxl py-5">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+            <div>
+                <h2 class="fw-bold mb-1"><i class="fas fa-bell text-primary me-2"></i>Notifications</h2>
+                <p class="text-muted mb-0">Stay updated on matching jobs, applications, and shortlisting updates.</p>
+            </div>
+            {% if unread_notifications_count > 0 %}
+            <a href="{% url 'mark_all_notifications_read' %}" class="btn btn-outline-primary">
+                <i class="fas fa-check-double me-1"></i> Mark All as Read
+            </a>
+            {% endif %}
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% if notifications %}
+            <div class="row g-3">
+                {% for notif in notifications %}
+                <div class="col-12">
+                    <div class="card jp-card {% if not notif.is_read %}border-primary border-2{% endif %}">
+                        <div class="card-body p-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    {% if not notif.is_read %}
+                                        <span class="badge bg-primary jp-pill">New</span>
+                                    {% endif %}
+                                    <h6 class="fw-bold mb-0">{{ notif.title }}</h6>
+                                </div>
+                                <p class="text-muted small mb-1">{{ notif.message }}</p>
+                                <small class="text-muted"><i class="fas fa-clock me-1"></i>{{ notif.created_at|timesince }} ago</small>
+                            </div>
+                            <div>
+                                <a href="{% url 'mark_notification_read' notif.id %}" class="btn btn-sm {% if not notif.is_read %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                                    {% if notif.link %}Open{% else %}Mark Read{% endif %}
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card jp-card text-center py-5">
+                <div class="card-body">
+                    <i class="fas fa-bell-slash display-3 text-muted mb-3"></i>
+                    <h4 class="text-muted">No Notifications Yet</h4>
+                    <p class="text-muted mb-0">You're all caught up! Alerts for new jobs and status updates will appear here.</p>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
