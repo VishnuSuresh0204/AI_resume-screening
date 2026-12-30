@@ -1,56 +1,113 @@
 {% extends 'base.html' %}
 
-{% block title %}Edit Profile - Student{% endblock %}
+{% block title %}Edit Profile - Job Portal{% endblock %}
 
 {% block content %}
 <div class="container-xxl py-5">
     <div class="container">
-        <div class="row g-4">
-            <div class="col-12">
-                <div class="bg-light rounded p-4">
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <h4 class="mb-0">Edit Profile</h4>
-                        <a href="{% url 'student_profile' %}" class="btn btn-outline-secondary">Back to Profile</a>
+        <div class="row justify-content-center">
+            <div class="col-lg-9">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0 fw-bold"><i class="fas fa-user-edit text-primary me-2"></i>Edit Profile</h4>
+                        <a href="{% url 'student_profile' %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-arrow-left me-1"></i> Back to Profile
+                        </a>
                     </div>
 
-                    {% if messages %}
-                    <div class="mb-4">
-                        {% for message in messages %}
-                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-
-                    <div class="card">
-                        <div class="card-body">
-                            <form method="post" enctype="multipart/form-data">
-                                {% csrf_token %}
-                                <div class="mb-3">
-                                    <label for="full_name" class="form-label">Full Name</label>
-                                    <input type="text" class="form-control" id="full_name" name="full_name" 
-                                           value="{{ student.full_name }}"   required>
+                    <div class="card-body p-4">
+                        {% if messages %}
+                            {% for message in messages %}
+                                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                                 </div>
-                                
-                                <div class="mb-3">
-                                    <label for="phone" class="form-label">Phone</label>
-                                    <input type="tel" class="form-control" id="phone" name="phone" 
+                            {% endfor %}
+                        {% endif %}
+
+                        <form method="post" enctype="multipart/form-data">
+                            {% csrf_token %}
+
+                            <!-- Profile Image Upload Preview -->
+                            <div class="d-flex align-items-center gap-4 mb-4 p-3 rounded bg-light">
+                                <div>
+                                    {% if student.profile_image %}
+                                        <img src="{{ student.profile_image.url }}" alt="Profile Photo"
+                                             class="rounded-circle border border-3 border-white shadow-sm"
+                                             style="width: 85px; height: 85px; object-fit: cover;">
+                                    {% else %}
+                                        <div class="rounded-circle bg-white text-primary d-flex align-items-center justify-content-center shadow-sm"
+                                             style="width: 85px; height: 85px;">
+                                            <i class="fas fa-user fa-2x"></i>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <div class="flex-grow-1">
+                                    <label for="profile_image" class="form-label fw-semibold mb-1">Profile Image</label>
+                                    <input type="file" class="form-control" id="profile_image" name="profile_image" accept="image/*">
+                                    <small class="text-muted">Upload a clear JPG or PNG photo.</small>
+                                </div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="full_name" class="form-label fw-semibold">Full Name *</label>
+                                    <input type="text" class="form-control" id="full_name" name="full_name"
+                                           value="{{ student.full_name }}" required>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label for="email" class="form-label fw-semibold">Email Address *</label>
+                                    <input type="email" class="form-control" id="email" name="email"
+                                           value="{{ student.email }}" required>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label for="phone" class="form-label fw-semibold">Phone Number</label>
+                                    <input type="tel" class="form-control" id="phone" name="phone"
                                            value="{{ student.phone|default:'' }}">
                                 </div>
-                                
-                                <!-- <div class="mb-4">
-                                    <label for="address" class="form-label">Address</label>
-                                    <textarea class="form-control" id="address" name="address" rows="3">{{ student.address|default:'' }}</textarea>
-                                </div> -->
-                                
-                                <div class="d-flex justify-content-between">
-                                    <a href="{% url 'student_profile' %}" class="btn btn-outline-secondary">Cancel</a>
-                                    <button type="submit" class="btn btn-primary">Save Changes</button>
+
+                                <div class="col-md-6">
+                                    <label for="qualification" class="form-label fw-semibold">Highest Qualification</label>
+                                    <input type="text" class="form-control" id="qualification" name="qualification"
+                                           value="{{ student.qualification|default:'' }}" placeholder="e.g., B.Tech Computer Science">
                                 </div>
-                            </form>
-                        </div>
+
+                                <div class="col-md-6">
+                                    <label for="experience" class="form-label fw-semibold">Experience</label>
+                                    <input type="text" class="form-control" id="experience" name="experience"
+                                           value="{{ student.experience|default:'' }}" placeholder="e.g., 2 years, Fresher">
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label for="skills" class="form-label fw-semibold">Skills</label>
+                                    <input type="text" class="form-control" id="skills" name="skills"
+                                           value="{{ student.skills|default:'' }}" placeholder="e.g., Python, Django, SQL, Git">
+                                </div>
+
+                                <div class="col-12">
+                                    <label for="address" class="form-label fw-semibold">Address</label>
+                                    <textarea class="form-control" id="address" name="address" rows="3"
+                                              placeholder="Enter your city, state, or full address">{{ student.address|default:'' }}</textarea>
+                                </div>
+
+                                <div class="col-12">
+                                    <label for="resume" class="form-label fw-semibold">Update CV / Resume</label>
+                                    <input type="file" class="form-control" id="resume" name="resume" accept=".pdf,.doc,.docx,.txt">
+                                    {% if student.resume %}
+                                        <small class="text-muted">Current CV: <a href="{{ student.resume.url }}" target="_blank">{{ student.resume.name }}</a></small>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                                <a href="{% url 'student_profile' %}" class="btn btn-outline-secondary">Cancel</a>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-save me-1"></i> Save Changes
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div>
