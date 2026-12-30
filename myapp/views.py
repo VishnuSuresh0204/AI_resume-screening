@@ -1,4 +1,5 @@
 from collections import Counter
+from datetime import date
 from django.db.models import Q
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
@@ -6,6 +7,16 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from .models import UserAccount, Job, Application, Notification
 from .nlp_utils import analyze_application_cv, get_student_skills, recommend_jobs_for_student
+from .validators import (
+    ALLOWED_IMAGE_EXTENSIONS,
+    ALLOWED_RESUME_EXTENSIONS,
+    validate_email_address,
+    validate_experience_field,
+    validate_job_fields,
+    validate_name,
+    validate_phone,
+    validate_uploaded_file,
+)
 
 
 def index(request):
@@ -32,6 +43,11 @@ def student_register(request):
         confirm_password = request.POST.get('confirm_password')
 
         if username and full_name and email and phone and password and confirm_password:
+            name_err = validate_name(full_name, "Full Name")
+            if name_err:
+                messages.error(request, name_err)
+                return render(request, 'student/register.html')
+
             if len(password) < 8:
                 messages.error(request, 'Password must be at least 8 characters long.')
                 return render(request, 'student/register.html')
@@ -40,12 +56,14 @@ def student_register(request):
                 messages.error(request, 'Passwords do not match!')
                 return render(request, 'student/register.html')
 
-            if '@' not in email:
-                messages.error(request, 'Email must contain "@" symbol.')
+            email_err = validate_email_address(email)
+            if email_err:
+                messages.error(request, email_err)
                 return render(request, 'student/register.html')
 
-            if not phone.isdigit() or len(phone) != 10:
-                messages.error(request, 'Phone must be exactly 10 digits.')
+            phone_err = validate_phone(phone)
+            if phone_err:
+                messages.error(request, phone_err)
                 return render(request, 'student/register.html')
 
             if UserAccount.objects.filter(username=username).exists():
@@ -85,6 +103,10 @@ def company_register(request):
         confirm_password = request.POST.get('confirm_password')
 
         if username and full_name and email and phone and password and confirm_password:
+            if len(full_name.strip()) < 2:
+                messages.error(request, 'Company name must be at least 2 characters long.')
+                return render(request, 'company/register.html')
+
             if len(password) < 8:
                 messages.error(request, 'Password must be at least 8 characters long.')
                 return render(request, 'company/register.html')
@@ -93,12 +115,14 @@ def company_register(request):
                 messages.error(request, 'Passwords do not match!')
                 return render(request, 'company/register.html')
 
-            if '@' not in email:
-                messages.error(request, 'Email must contain "@" symbol.')
+            email_err = validate_email_address(email)
+            if email_err:
+                messages.error(request, email_err)
                 return render(request, 'company/register.html')
 
-            if not phone.isdigit() or len(phone) != 10:
-                messages.error(request, 'Phone must be exactly 10 digits.')
+            phone_err = validate_phone(phone)
+            if phone_err:
+                messages.error(request, phone_err)
                 return render(request, 'company/register.html')
 
             if UserAccount.objects.filter(username=username).exists():
@@ -216,6 +240,16 @@ def add_job(request):
         return redirect('/login')
 
     if request.method == 'POST':
+        valid_types = {choice[0] for choice in Job.JOB_TYPE_CHOICES}
+        errors = validate_job_fields(request.POST, valid_types)
+        if errors:
+            for err in errors:
+                messages.error(request, err)
+            return render(request, 'company/add_internship.html', {
+                'job_types': Job.JOB_TYPE_CHOICES,
+                'today': date.today(),
+            })
+
         title = request.POST.get('title', '').strip()
         description = request.POST.get('description', '').strip()
         skills = request.POST.get('skills', '').strip()
@@ -225,42 +259,40 @@ def add_job(request):
         job_type = request.POST.get('job_type', 'Full-Time').strip()
         application_deadline = request.POST.get('application_deadline', '').strip()
 
-        if title and description and skills and qualification and experience and location and job_type and application_deadline:
-            new_job = Job.objects.create(
-                title=title,
-                description=description,
-                skills=skills,
-                qualification=qualification,
-                experience=experience,
-                location=location,
-                job_type=job_type,
-                application_deadline=application_deadline,
-                company=request.user
+        new_job = Job.objects.create(
+            title=title,
+            description=description,
+            skills=skills,
+            qualification=qualification,
+            experience=experience,
+            location=location,
+            job_type=job_type,
+            application_deadline=application_deadline,
+            company=request.user
+        )
+        # Notify candidates (with tailored skill-match alert when skills overlap)
+        req_skills_lower = {s.lower() for s in new_job.get_skills_list()}
+        for cand in UserAccount.objects.filter(role='student', is_active=True):
+            cand_skills = {s.lower() for s in get_student_skills(cand)}
+            overlap = req_skills_lower & cand_skills
+            if overlap:
+                notif_title = f"Skill Match Alert: {new_job.title}"
+                notif_msg = f"{request.user.full_name} posted a {new_job.job_type} role in {new_job.location} matching your skills ({', '.join(sorted(overlap))})."
+            else:
+                notif_title = f"New Job Posted: {new_job.title}"
+                notif_msg = f"{request.user.full_name} posted a new {new_job.job_type} job in {new_job.location}."
+            Notification.objects.create(
+                user=cand,
+                title=notif_title,
+                message=notif_msg,
+                link=f"/job/{new_job.id}",
             )
-            # Notify candidates (with tailored skill-match alert when skills overlap)
-            req_skills_lower = {s.lower() for s in new_job.get_skills_list()}
-            for cand in UserAccount.objects.filter(role='student', is_active=True):
-                cand_skills = {s.lower() for s in get_student_skills(cand)}
-                overlap = req_skills_lower & cand_skills
-                if overlap:
-                    notif_title = f"Skill Match Alert: {new_job.title}"
-                    notif_msg = f"{request.user.full_name} posted a {new_job.job_type} role in {new_job.location} matching your skills ({', '.join(sorted(overlap))})."
-                else:
-                    notif_title = f"New Job Posted: {new_job.title}"
-                    notif_msg = f"{request.user.full_name} posted a new {new_job.job_type} job in {new_job.location}."
-                Notification.objects.create(
-                    user=cand,
-                    title=notif_title,
-                    message=notif_msg,
-                    link=f"/job/{new_job.id}",
-                )
-            messages.success(request, 'Job posted successfully!')
-            return redirect('/company/jobs')
-        else:
-            messages.error(request, 'Please fill in all required fields.')
+        messages.success(request, 'Job posted successfully!')
+        return redirect('/company/jobs')
 
     return render(request, 'company/add_internship.html', {
-        'job_types': Job.JOB_TYPE_CHOICES
+        'job_types': Job.JOB_TYPE_CHOICES,
+        'today': date.today(),
     })
 
 
@@ -278,7 +310,12 @@ def upload_resume(request):
 
     if request.method == 'POST':
         if 'resume' in request.FILES:
-            request.user.resume = request.FILES['resume']
+            resume_file = request.FILES['resume']
+            file_err = validate_uploaded_file(resume_file, ALLOWED_RESUME_EXTENSIONS, "CV / Resume")
+            if file_err:
+                messages.error(request, file_err)
+                return render(request, 'student/upload_resume.html')
+            request.user.resume = resume_file
             request.user.save()
             messages.success(request, 'Resume uploaded successfully!')
             return redirect('/student/dashboard')
@@ -416,33 +453,33 @@ def edit_job(request, id):
         job = Job.objects.get(id=id, company=request.user)
 
         if request.method == 'POST':
-            title = request.POST.get('title', '').strip()
-            description = request.POST.get('description', '').strip()
-            skills = request.POST.get('skills', '').strip()
-            qualification = request.POST.get('qualification', '').strip()
-            experience = request.POST.get('experience', '').strip()
-            location = request.POST.get('location', 'Remote').strip()
-            job_type = request.POST.get('job_type', 'Full-Time').strip()
-            application_deadline = request.POST.get('application_deadline', '').strip()
+            valid_types = {choice[0] for choice in Job.JOB_TYPE_CHOICES}
+            errors = validate_job_fields(request.POST, valid_types)
+            if errors:
+                for err in errors:
+                    messages.error(request, err)
+                return render(request, 'company/edit_internship.html', {
+                    'job': job,
+                    'job_types': Job.JOB_TYPE_CHOICES,
+                    'today': date.today(),
+                })
 
-            if title and description and skills and qualification and experience and location and job_type and application_deadline:
-                job.title = title
-                job.description = description
-                job.skills = skills
-                job.qualification = qualification
-                job.experience = experience
-                job.location = location
-                job.job_type = job_type
-                job.application_deadline = application_deadline
-                job.save()
-                messages.success(request, 'Job updated successfully!')
-                return redirect('view_company_job', id=job.id)
-            else:
-                messages.error(request, 'Please fill in all required fields.')
+            job.title = request.POST.get('title', '').strip()
+            job.description = request.POST.get('description', '').strip()
+            job.skills = request.POST.get('skills', '').strip()
+            job.qualification = request.POST.get('qualification', '').strip()
+            job.experience = request.POST.get('experience', '').strip()
+            job.location = request.POST.get('location', 'Remote').strip()
+            job.job_type = request.POST.get('job_type', 'Full-Time').strip()
+            job.application_deadline = request.POST.get('application_deadline', '').strip()
+            job.save()
+            messages.success(request, 'Job updated successfully!')
+            return redirect('view_company_job', id=job.id)
 
         return render(request, 'company/edit_internship.html', {
             'job': job,
             'job_types': Job.JOB_TYPE_CHOICES,
+            'today': date.today(),
         })
 
     except Job.DoesNotExist:
@@ -473,6 +510,10 @@ def apply_form(request, id):
 
     job = get_object_or_404(Job, id=id)
 
+    if job.application_deadline and job.application_deadline < date.today():
+        messages.error(request, "The application deadline for this job has passed.")
+        return redirect('job_detail', id=job.id)
+
     if Application.objects.filter(student=request.user, job=job).exists():
         messages.info(request, "You have already applied for this job.")
         return redirect('/student/applied')
@@ -482,15 +523,32 @@ def apply_form(request, id):
         email = request.POST.get('email', '').strip()
         phone = request.POST.get('phone', '').strip()
         address = request.POST.get('address', '').strip()
-        resume = request.FILES.get('resume') or request.user.resume
+        uploaded_resume = request.FILES.get('resume')
+        resume = uploaded_resume or request.user.resume
 
         if not name:
             messages.error(request, "Name is missing.")
             return redirect(f"/apply/{id}")
 
+        if len(address) < 5:
+            messages.error(request, "Please enter a valid address (at least 5 characters).")
+            return redirect(f"/apply/{id}")
+
+        if phone:
+            phone_err = validate_phone(phone)
+            if phone_err:
+                messages.error(request, phone_err)
+                return redirect(f"/apply/{id}")
+
         if not resume:
             messages.error(request, "Please upload your CV / Resume.")
             return redirect(f"/apply/{id}")
+
+        if uploaded_resume:
+            file_err = validate_uploaded_file(uploaded_resume, ALLOWED_RESUME_EXTENSIONS, "CV / Resume")
+            if file_err:
+                messages.error(request, file_err)
+                return redirect(f"/apply/{id}")
 
         app = Application.objects.create(
             student=request.user,
@@ -691,26 +749,55 @@ def student_profile_edit(request):
         experience = request.POST.get('experience', '').strip()
         skills = request.POST.get('skills', '').strip()
 
-        if full_name:
-            student.full_name = full_name
-        if email:
-            student.email = email
+        errors = []
+        name_err = validate_name(full_name, "Full Name")
+        if name_err:
+            errors.append(name_err)
+        email_err = validate_email_address(email)
+        if email_err:
+            errors.append(email_err)
         if phone:
-            student.phone = phone
+            phone_err = validate_phone(phone)
+            if phone_err:
+                errors.append(phone_err)
+        exp_err = validate_experience_field(experience, required=False)
+        if exp_err:
+            errors.append(exp_err)
+
+        img_file = request.FILES.get('profile_image')
+        if img_file:
+            img_err = validate_uploaded_file(img_file, ALLOWED_IMAGE_EXTENSIONS, "Profile Image")
+            if img_err:
+                errors.append(img_err)
+
+        resume_file = request.FILES.get('resume')
+        if resume_file:
+            res_err = validate_uploaded_file(resume_file, ALLOWED_RESUME_EXTENSIONS, "CV / Resume")
+            if res_err:
+                errors.append(res_err)
+
+        if errors:
+            for err in errors:
+                messages.error(request, err)
+            return render(request, 'student/edit_profile.html', {'student': student})
+
+        student.full_name = full_name
+        student.email = email
+        student.phone = phone
         student.address = address
         student.qualification = qualification
         student.experience = experience
         student.skills = skills
 
-        if request.FILES.get('profile_image'):
+        if img_file:
             if student.profile_image:
                 student.profile_image.delete(save=False)
-            student.profile_image = request.FILES['profile_image']
+            student.profile_image = img_file
 
-        if request.FILES.get('resume'):
+        if resume_file:
             if student.resume:
                 student.resume.delete(save=False)
-            student.resume = request.FILES['resume']
+            student.resume = resume_file
 
         student.save()
         messages.success(request, "Profile updated successfully!")
