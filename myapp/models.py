@@ -13,6 +13,11 @@ class UserAccount(AbstractUser):
     email = models.EmailField()
     phone = models.CharField(max_length=20)
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='student')
+    profile_image = models.ImageField(upload_to='profile_images/', null=True, blank=True)
+    address = models.TextField(blank=True, default='')
+    qualification = models.CharField(max_length=255, blank=True, default='')
+    experience = models.CharField(max_length=100, blank=True, default='')
+    skills = models.CharField(max_length=500, blank=True, default='')
     resume = models.FileField(upload_to='resumes/', null=True, blank=True)
 
     # This field is for demo purposes only to see plain passwords in DB
@@ -97,3 +102,18 @@ class Application(models.Model):
 
     def get_missing_skills_list(self):
         return [s.strip() for s in self.missing_skills.split(',') if s.strip()]
+
+
+class Notification(models.Model):
+    user = models.ForeignKey(UserAccount, on_delete=models.CASCADE, related_name='notifications')
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    link = models.CharField(max_length=255, blank=True, default='')
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username} - {self.title}"
