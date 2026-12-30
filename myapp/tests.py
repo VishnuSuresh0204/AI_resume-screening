@@ -188,3 +188,48 @@ class JobPortalNLPTests(TestCase):
         notif_resp = client.get('/notifications/')
         self.assertEqual(notif_resp.status_code, 200)
         self.assertContains(notif_resp, 'Senior Django Engineer')
+
+    def test_field_date_and_numerical_validations(self):
+        client = Client()
+        client.force_login(self.company)
+
+        # Past deadline & negative experience should fail validation (200 re-render, not 302 redirect)
+        bad_job_resp = client.post('/company/addjob', {
+            'title': 'QA Engineer',
+            'description': 'Write automated tests for web applications.',
+            'skills': 'Python, Pytest',
+            'qualification': 'B.Tech',
+            'experience': '-2 years',
+            'location': 'Remote',
+            'job_type': 'Remote',
+            'application_deadline': (date.today() - timedelta(days=5)).isoformat(),
+        })
+        self.assertEqual(bad_job_resp.status_code, 200)
+        self.assertFalse(Job.objects.filter(title='QA Engineer').exists())
+
+        # Invalid phone & negative experience on profile edit should fail validation
+        client.force_login(self.candidate1)
+        bad_prof_resp = client.post('/student/profile/edit/', {
+            'full_name': 'Alice Johnson',
+            'email': 'alice@example.com',
+            'phone': '12345abc',
+            'experience': '-1 years',
+        })
+        self.assertEqual(bad_prof_resp.status_code, 200)
+        self.candidate1.refresh_from_db()
+        self.assertNotEqual(self.candidate1.phone, '12345abc')
+
+        # Expired job application should be blocked
+        expired_job = Job.objects.create(
+            title='Expired Role',
+            description='Old role whose deadline passed.',
+            skills='Python',
+            qualification='B.Tech',
+            experience='1 year',
+            location='Remote',
+            job_type='Remote',
+            application_deadline=date.today() - timedelta(days=1),
+            company=self.company,
+        )
+        expired_resp = client.get(f'/apply/{expired_job.id}')
+        self.assertEqual(expired_resp.status_code, 302)
