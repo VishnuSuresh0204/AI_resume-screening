@@ -1,54 +1,223 @@
 {% extends 'base.html' %}
 
-{% block title %}My Profile - Student{% endblock %}
+{% block title %}My Profile - Job Portal{% endblock %}
 
 {% block content %}
 <div class="container-xxl py-5">
     <div class="container">
-        <div class="row g-4">
-            <div class="col-12">
-                <div class="bg-light rounded p-4">
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <h4 class="mb-0">My Profile</h4>
-                    </div>
-                    
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row mb-3">
-                                <div class="col-md-3 fw-bold">Full Name:</div>
-                                <div class="col-md-9">{{ student.get_full_name|default:student.username }}</div>
-                            </div>
-                            <div class="row mb-3">
-                                <div class="col-md-3 fw-bold">Email:</div>
-                                <div class="col-md-9">{{ student.email }}</div>
-                            </div>
-                            <div class="row mb-3">
-                                <div class="col-md-3 fw-bold">Phone:</div>
-                                <div class="col-md-9">{{ student.phone|default:"Not provided" }}</div>
-                            </div>
-                            <!-- <div class="row mb-3">
-                                <div class="col-md-3 fw-bold">Address:</div>
-                                <div class="col-md-9">{{ student.address|default:"Not provided" }}</div>
-                            </div> -->
-                            <div class="row mb-4">
-                                <div class="col-md-3 fw-bold">Resume:</div>
-                                <div class="col-md-9">
-                                    {% if student.resume %}
-                                        <a href="{{ student.resume.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                                            <i class="fas fa-file-pdf"></i> View Resume
-                                        </a>
-                                    {% else %}
-                                        <span class="text-muted">No resume uploaded</span>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            
-                            <div class="row">
-                                <div class="col-12">
-                                    <a href="{% url 'student_profile_edit' %}" class="btn btn-primary">Edit Profile
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
 
-                                    </a>
+        <div class="row g-4">
+            <!-- Left Profile Card -->
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm profile-sidebar-card overflow-hidden">
+                    <div class="profile-cover bg-primary"></div>
+                    <div class="card-body text-center pt-0">
+                        <div class="profile-avatar-wrapper mx-auto">
+                            {% if student.profile_image %}
+                                <img src="{{ student.profile_image.url }}" alt="{{ student.full_name|default:student.username }}"
+                                     class="rounded-circle profile-avatar shadow">
+                            {% else %}
+                                <div class="rounded-circle profile-avatar-placeholder shadow d-flex align-items-center justify-content-center mx-auto bg-white text-primary">
+                                    <i class="fas fa-user fa-3x"></i>
                                 </div>
+                            {% endif %}
+                        </div>
+
+                        <h4 class="mt-3 mb-1 fw-bold">{{ student.full_name|default:student.username }}</h4>
+                        <p class="text-muted mb-2">@{{ student.username }}</p>
+
+                        <div class="d-flex justify-content-center gap-2 mb-3">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+                                <i class="fas fa-user-tie me-1"></i>Candidate
+                            </span>
+                            {% if student.is_active %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                                    <i class="fas fa-check-circle me-1"></i>Active
+                                </span>
+                            {% else %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+                                    Inactive
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <hr class="my-3">
+
+                        <div class="text-start small text-muted mb-4">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span><i class="fas fa-calendar-alt me-2 text-primary"></i>Member Since</span>
+                                <strong class="text-dark">{{ student.date_joined|date:"M d, Y" }}</strong>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span><i class="fas fa-clock me-2 text-primary"></i>Last Login</span>
+                                <strong class="text-dark">{{ student.last_login|date:"M d, Y"|default:"-" }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <a href="{% url 'student_profile_edit' %}" class="btn btn-primary">
+                                <i class="fas fa-user-edit me-2"></i>Edit Profile &amp; Photo
+                            </a>
+                            <a href="/student/uploadresume" class="btn btn-outline-primary">
+                                <i class="fas fa-file-upload me-2"></i>{% if student.resume %}Update CV / Resume{% else %}Upload CV / Resume{% endif %}
+                            </a>
+                            <a href="/jobs" class="btn btn-outline-secondary">
+                                <i class="fas fa-briefcase me-2"></i>Browse Jobs
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Details & Stats Cards -->
+            <div class="col-lg-8">
+                <!-- Application Stats Cards -->
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-4">
+                        <div class="card border-0 shadow-sm stat-card h-100">
+                            <div class="card-body d-flex align-items-center">
+                                <div class="stat-icon bg-primary text-white rounded-circle me-3">
+                                    <i class="fas fa-paper-plane"></i>
+                                </div>
+                                <div>
+                                    <h3 class="mb-0 fw-bold">{{ total_applied }}</h3>
+                                    <small class="text-muted">Jobs Applied</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="card border-0 shadow-sm stat-card h-100">
+                            <div class="card-body d-flex align-items-center">
+                                <div class="stat-icon bg-info text-white rounded-circle me-3">
+                                    <i class="fas fa-star"></i>
+                                </div>
+                                <div>
+                                    <h3 class="mb-0 fw-bold">{{ shortlisted_count }}</h3>
+                                    <small class="text-muted">Shortlisted</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="card border-0 shadow-sm stat-card h-100">
+                            <div class="card-body d-flex align-items-center">
+                                <div class="stat-icon bg-success text-white rounded-circle me-3">
+                                    <i class="fas fa-check-double"></i>
+                                </div>
+                                <div>
+                                    <h3 class="mb-0 fw-bold">{{ accepted_count }}</h3>
+                                    <small class="text-muted">Accepted</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Personal & Contact Information Card -->
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold"><i class="fas fa-id-card text-primary me-2"></i>Personal &amp; Contact Details</h5>
+                        <a href="{% url 'student_profile_edit' %}" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-pen me-1"></i>Edit
+                        </a>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="info-box p-3 rounded bg-light h-100">
+                                    <small class="text-muted d-block mb-1"><i class="fas fa-user me-1"></i>Full Name</small>
+                                    <span class="fw-semibold text-dark">{{ student.full_name|default:"Not provided" }}</span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-box p-3 rounded bg-light h-100">
+                                    <small class="text-muted d-block mb-1"><i class="fas fa-at me-1"></i>Username</small>
+                                    <span class="fw-semibold text-dark">{{ student.username }}</span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-box p-3 rounded bg-light h-100">
+                                    <small class="text-muted d-block mb-1"><i class="fas fa-envelope me-1"></i>Email Address</small>
+                                    <span class="fw-semibold text-dark">{{ student.email|default:"Not provided" }}</span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-box p-3 rounded bg-light h-100">
+                                    <small class="text-muted d-block mb-1"><i class="fas fa-phone me-1"></i>Phone Number</small>
+                                    <span class="fw-semibold text-dark">{{ student.phone|default:"Not provided" }}</span>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="info-box p-3 rounded bg-light">
+                                    <small class="text-muted d-block mb-1"><i class="fas fa-map-marker-alt me-1"></i>Address</small>
+                                    <span class="fw-semibold text-dark">{{ student.address|default:"Not provided" }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Career, Skills & CV Card -->
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0 fw-bold"><i class="fas fa-graduation-cap text-primary me-2"></i>Qualification, Skills &amp; CV</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <div class="info-box p-3 rounded bg-light h-100">
+                                    <small class="text-muted d-block mb-1"><i class="fas fa-award me-1"></i>Highest Qualification</small>
+                                    <span class="fw-semibold text-dark">{{ student.qualification|default:"Not provided" }}</span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-box p-3 rounded bg-light h-100">
+                                    <small class="text-muted d-block mb-1"><i class="fas fa-briefcase me-1"></i>Experience</small>
+                                    <span class="fw-semibold text-dark">{{ student.experience|default:"Not provided" }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="info-box p-3 rounded bg-light mb-3">
+                            <small class="text-muted d-block mb-2"><i class="fas fa-tools me-1"></i>Skills</small>
+                            {% if skills_list %}
+                                <div class="d-flex flex-wrap gap-2">
+                                    {% for skill in skills_list %}
+                                        <span class="badge bg-primary px-3 py-2">{{ skill }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <span class="text-muted">No skills added yet. <a href="{% url 'student_profile_edit' %}">Add your skills</a></span>
+                            {% endif %}
+                        </div>
+
+                        <div class="info-box p-3 rounded bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <small class="text-muted d-block mb-1"><i class="fas fa-file-pdf text-danger me-1"></i>Uploaded CV / Resume</small>
+                                {% if student.resume %}
+                                    <span class="fw-semibold text-dark">{{ student.resume.name }}</span>
+                                {% else %}
+                                    <span class="text-muted">No CV uploaded yet</span>
+                                {% endif %}
+                            </div>
+                            <div>
+                                {% if student.resume %}
+                                    <a href="{{ student.resume.url }}" target="_blank" class="btn btn-sm btn-outline-primary me-1">
+                                        <i class="fas fa-eye me-1"></i>View CV
+                                    </a>
+                                {% endif %}
+                                <a href="/student/uploadresume" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-upload me-1"></i>{% if student.resume %}Replace{% else %}Upload{% endif %}
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -57,4 +226,41 @@
         </div>
     </div>
 </div>
+
+<style>
+    .profile-cover {
+        height: 95px;
+        background: linear-gradient(135deg, #00B074 0%, #0d6efd 100%);
+    }
+    .profile-avatar-wrapper {
+        margin-top: -55px;
+        width: 115px;
+        height: 115px;
+    }
+    .profile-avatar, .profile-avatar-placeholder {
+        width: 115px;
+        height: 115px;
+        object-fit: cover;
+        border: 4px solid #ffffff;
+    }
+    .stat-card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
+    }
+    .stat-icon {
+        width: 46px;
+        height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        flex-shrink: 0;
+    }
+    .info-box {
+        border: 1px solid #eef1f4;
+    }
+</style>
 {% endblock %}
