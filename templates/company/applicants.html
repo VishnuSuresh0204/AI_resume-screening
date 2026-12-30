@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+
+{% block title %}Applicants & Ranking - Company Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-xxl py-5">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-12">
+                <div class="bg-light rounded p-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+                        <div>
+                            <h4 class="mb-1">Applicants &amp; NLP CV Ranking</h4>
+                            <p class="text-muted small mb-0">Sorted by job requirement match percentage. Filter by job to view job-wise rankings.</p>
+                        </div>
+                        <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+                            <select name="job_id" class="form-select form-select-sm" style="min-width: 200px;" onchange="this.form.submit()">
+                                <option value="">All Jobs</option>
+                                {% for j in company_jobs %}
+                                    <option value="{{ j.id }}" {% if selected_job_id == j.id|stringformat:"s" %}selected{% endif %}>
+                                        {{ j.title }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <select name="status" class="form-select form-select-sm" style="min-width: 150px;" onchange="this.form.submit()">
+                                <option value="">All Statuses</option>
+                                {% for val, label in status_choices %}
+                                    <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            {% if selected_job_id %}
+                                <a href="/company/job/{{ selected_job_id }}/ranking/" class="btn btn-sm btn-success">
+                                    <i class="fas fa-chart-pie me-1"></i> Skill Gap &amp; Ranking View
+                                </a>
+                            {% endif %}
+                        </form>
+                    </div>
+
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    {% if applications %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Rank</th>
+                                        <th>Candidate (NLP Extracted)</th>
+                                        <th>Job</th>
+                                        <th>Match %</th>
+                                        <th>Qualification &amp; Exp</th>
+                                        <th>Skill Gap</th>
+                                        <th>CV</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for application in applications %}
+                                    <tr>
+                                        <td><span class="badge bg-dark">#{{ forloop.counter }}</span></td>
+                                        <td>
+                                            <strong>{{ application.extracted_name|default:application.name }}</strong><br>
+                                            <small class="text-muted">{{ application.extracted_email|default:application.email }}</small><br>
+                                            <small class="text-muted">{{ application.extracted_phone|default:application.phone|default:"-" }}</small>
+                                        </td>
+                                        <td>
+                                            <a href="/company/job/{{ application.job.id }}/ranking/" class="text-decoration-none fw-bold">
+                                                {{ application.job.title }}
+                                            </a>
+                                        </td>
+                                        <td style="min-width: 130px;">
+                                            {% if application.cv_extracted_at %}
+                                                <div class="fw-bold {% if application.match_percentage >= 70 %}text-success{% elif application.match_percentage >= 40 %}text-warning{% else %}text-danger{% endif %}">
+                                                    {{ application.match_percentage }}%
+                                                </div>
+                                                <div class="progress" style="height: 6px;">
+                                                    <div class="progress-bar {% if application.match_percentage >= 70 %}bg-success{% elif application.match_percentage >= 40 %}bg-warning{% else %}bg-danger{% endif %}"
+                                                         style="width: {{ application.match_percentage }}%;"></div>
+                                                </div>
+                                            {% else %}
+                                                <span class="text-muted small">Not analyzed</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <small class="d-block"><strong>Qual:</strong> {{ application.extracted_qualification|default:"-" }}</small>
+                                            <small class="d-block"><strong>Exp:</strong> {{ application.extracted_experience|default:"-" }}</small>
+                                        </td>
+                                        <td style="max-width: 220px;">
+                                            {% if application.cv_extracted_at %}
+                                                {% for sk in application.get_matched_skills_list %}
+                                                    <span class="badge bg-success mb-1">{{ sk }}</span>
+                                                {% endfor %}
+                                                {% for sk in application.get_missing_skills_list %}
+                                                    <span class="badge bg-danger mb-1">- {{ sk }}</span>
+                                                {% endfor %}
+                                            {% else %}
+                                                <span class="text-muted small">Click Extract CV</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if application.resume %}
+                                                <a href="{{ application.resume.url }}" target="_blank" class="btn btn-sm btn-outline-primary mb-1">
+                                                    <i class="fas fa-file-pdf"></i> View
+                                                </a>
+                                            {% endif %}
+                                            <a href="/company/applicant/{{ application.id }}/extract/?next={{ request.get_full_path|urlencode }}" class="btn btn-sm btn-outline-dark mb-1" title="Extract CV with NLP">
+                                                <i class="fas fa-magic"></i> Extract
+                                            </a>
+                                        </td>
+                                        <td>
+                                            {% if application.status == 'Applied' %}
+                                                <span class="badge bg-warning text-dark">{{ application.status }}</span>
+                                            {% elif application.status == 'Under Review' %}
+                                                <span class="badge bg-info">{{ application.status }}</span>
+                                            {% elif application.status == 'Shortlisted' %}
+                                                <span class="badge bg-primary">{{ application.status }}</span>
+                                            {% elif application.status == 'Accepted' %}
+                                                <span class="badge bg-success">{{ application.status }}</span>
+                                            {% elif application.status == 'Rejected' %}
+                                                <span class="badge bg-danger">{{ application.status }}</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ application.status }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="d-flex flex-column gap-1">
+                                                {% if application.status != 'Shortlisted' %}
+                                                <form method="post" action="/company/applicant/{{ application.id }}/quick-status/">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="status" value="Shortlisted">
+                                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                                    <button type="submit" class="btn btn-sm btn-success w-100">
+                                                        <i class="fas fa-check me-1"></i>Shortlist
+                                                    </button>
+                                                </form>
+                                                {% endif %}
+                                                <a href="/company/update-status/{{ application.id }}/" class="btn btn-sm btn-outline-primary">
+                                                    Update Status
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">
+                            No applicants found matching your filter.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .table { background-color: white; }
+    .table th { font-weight: 600; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.5px; }
+    .badge { font-weight: 500; padding: 0.35em 0.6em; }
+</style>
+{% endblock %}
