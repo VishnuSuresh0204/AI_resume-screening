@@ -31,6 +31,69 @@
 
     <!-- Template Stylesheet -->
     <link href="{% static 'css/style.css' %}" rel="stylesheet">
+
+    <!-- Unified Modern Card & UI System -->
+    <style>
+        body {
+            background-color: #f5f7fb;
+        }
+        .jp-card {
+            background: #ffffff;
+            border: 1px solid #e9eef5;
+            border-radius: 14px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .jp-card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+        }
+        .jp-card-header {
+            background: #ffffff;
+            border-bottom: 1px solid #eef2f7;
+            border-radius: 14px 14px 0 0 !important;
+            padding: 1rem 1.25rem;
+        }
+        .jp-stat-card {
+            border: 1px solid #e9eef5;
+            border-radius: 14px;
+            background: #ffffff;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .jp-stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.09);
+        }
+        .jp-icon-circle {
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+        }
+        .jp-hero-banner {
+            background: linear-gradient(135deg, #00B074 0%, #0d6efd 100%);
+            border-radius: 16px;
+            color: #ffffff;
+            padding: 2rem;
+            box-shadow: 0 8px 24px rgba(0, 176, 116, 0.18);
+        }
+        .jp-pill {
+            border-radius: 50rem;
+            padding: 0.4em 0.85em;
+            font-weight: 500;
+        }
+        .jp-info-tile {
+            background: #f8fafc;
+            border: 1px solid #edf2f7;
+            border-radius: 10px;
+            padding: 0.85rem 1rem;
+        }
+    </style>
     
     {% block extra_css %}
 <style>
@@ -144,6 +207,12 @@
                             <a href="/student/applied" class="nav-item nav-link">Applied Jobs</a>
                             <a href="/student/uploadresume" class="nav-item nav-link">Upload Resume</a>
                             <a href="{% url 'student_profile' %}" class="nav-item nav-link">Profile</a>
+                            <a href="{% url 'notifications' %}" class="nav-item nav-link position-relative">
+                                <i class="fas fa-bell"></i>
+                                {% if unread_notifications_count > 0 %}
+                                    <span class="badge rounded-pill bg-danger ms-1">{{ unread_notifications_count }}</span>
+                                {% endif %}
+                            </a>
                         </div>
                         <div class="d-flex gap-2 align-items-center">
                             <a href="/logout" class="navbar-btn-login d-none d-lg-block">Logout</a>
@@ -155,6 +224,12 @@
                             <a href="/company/addjob" class="nav-item nav-link">Post Job</a>
                             <a href="/company/jobs" class="nav-item nav-link">My Jobs</a>
                             <a href="/company/applicants/" class="nav-item nav-link">Applicants & Ranking</a>
+                            <a href="{% url 'notifications' %}" class="nav-item nav-link position-relative">
+                                <i class="fas fa-bell"></i>
+                                {% if unread_notifications_count > 0 %}
+                                    <span class="badge rounded-pill bg-danger ms-1">{{ unread_notifications_count }}</span>
+                                {% endif %}
+                            </a>
                         </div>
                         <div class="d-flex gap-2 align-items-center">
                             <a href="/logout" class="navbar-btn-login d-none d-lg-block">Logout</a>
