@@ -64,6 +64,9 @@ urlpatterns = [
     path('internship/<int:id>', views.job_detail, name='internship_detail'),
     path('apply/<int:id>', views.apply_form, name='apply_form'),
     path('browse/', views.browse_jobs, name='browse_jobs'),
+    path('notifications/', views.notifications_view, name='notifications'),
+    path('notifications/<int:notif_id>/read/', views.mark_notification_read, name='mark_notification_read'),
+    path('notifications/mark-all-read/', views.mark_all_notifications_read, name='mark_all_notifications_read'),
 ]
 
 if settings.DEBUG:
