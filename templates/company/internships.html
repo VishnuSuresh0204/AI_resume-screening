@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}My Jobs - Job Portal{% endblock %}
+
+{% block content %}
+<div class="container-xxl py-5">
+    <div class="container">
+        <div class="wow fadeInUp" data-wow-delay="0.1s">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="mb-0">My Posted Jobs</h1>
+                <a href="/company/addjob" class="btn btn-primary">
+                    <i class="fas fa-plus me-2"></i>Post New Job
+                </a>
+            </div>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            {% if jobs %}
+                <div class="row">
+                    {% for job in jobs %}
+                        <div class="col-lg-6 mb-4">
+                            <div class="card h-100 shadow-sm">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <h5 class="card-title text-primary">{{ job.title }}</h5>
+                                        <span class="badge bg-info">{{ job.job_type }}</span>
+                                    </div>
+                                    <p class="card-text">{{ job.description|truncatewords:25 }}</p>
+
+                                    <div class="mb-3 d-flex flex-wrap gap-2">
+                                        <span class="badge bg-light text-dark">
+                                            <i class="fa fa-graduation-cap me-1"></i>{{ job.qualification }}
+                                        </span>
+                                        <span class="badge bg-light text-dark">
+                                            <i class="fa fa-briefcase me-1"></i>{{ job.experience }}
+                                        </span>
+                                        <span class="badge bg-light text-dark">
+                                            <i class="fa fa-map-marker-alt me-1"></i>{{ job.location }}
+                                        </span>
+                                        {% if job.application_deadline %}
+                                        <span class="badge bg-warning text-dark">
+                                            <i class="fa fa-calendar-times me-1"></i>Deadline: {{ job.application_deadline|date:"M d, Y" }}
+                                        </span>
+                                        {% endif %}
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <strong>Required Skills:</strong>
+                                        <p class="text-muted small mb-0">{{ job.skills }}</p>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <small class="text-muted">
+                                            <i class="fas fa-calendar me-1"></i>
+                                            Posted on {{ job.created_at|date:"M d, Y" }}
+                                        </small>
+                                        <div class="d-flex gap-1">
+                                            <a href="/company/job/{{ job.id }}/ranking/" class="btn btn-sm btn-success" title="Rank Applicants & Skill Gap">
+                                                <i class="fas fa-trophy me-1"></i>Rank ({{ job.applications.count }})
+                                            </a>
+                                            <a href="/company/job/{{ job.id }}" class="btn btn-sm btn-primary" title="View">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <a href="/company/job/{{ job.id }}/edit" class="btn btn-sm btn-warning" title="Edit">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <a href="/company/job/{{ job.id }}/delete" class="btn btn-sm btn-danger" title="Delete"
+                                               onclick="return confirm('Are you sure you want to delete this job? This action cannot be undone.');">
+                                                <i class="fas fa-trash"></i>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <div class="mb-4">
+                        <i class="fas fa-briefcase display-1 text-muted"></i>
+                    </div>
+                    <h3 class="text-muted">No Jobs Posted Yet</h3>
+                    <p class="text-muted mb-4">Start by posting your first job opening.</p>
+                    <a href="/company/addjob" class="btn btn-primary">
+                        <i class="fas fa-plus me-2"></i>Post Your First Job
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
