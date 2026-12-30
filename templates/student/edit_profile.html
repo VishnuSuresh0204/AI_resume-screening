@@ -65,6 +65,8 @@
                                 <div class="col-md-6">
                                     <label for="phone" class="form-label fw-semibold">Phone Number</label>
                                     <input type="tel" class="form-control" id="phone" name="phone"
+                                           pattern="[0-9]{10}" maxlength="10" inputmode="numeric"
+                                           title="Enter a valid 10-digit phone number"
                                            value="{{ student.phone|default:'' }}">
                                 </div>
 
