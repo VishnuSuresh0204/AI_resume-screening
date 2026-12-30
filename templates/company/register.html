@@ -1,4 +1,4 @@
-﻿{% extends 'base.html' %}
+{% extends 'base.html' %}
 {% load static %}
 
 {% block title %}Job Portal - Company Registration{% endblock %}
@@ -113,7 +113,7 @@
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-floating mb-3">
-                                            <input type="tel" class="form-control" name="phone" placeholder="Your Phone Number" required>
+                                            <input type="tel" class="form-control" name="phone" placeholder="Your Phone Number" pattern="[0-9]{10}" maxlength="10" inputmode="numeric" title="Enter a valid 10-digit phone number" required>
                                             <label for="phone">Phone Number</label>
                                         </div>
                                     </div>
