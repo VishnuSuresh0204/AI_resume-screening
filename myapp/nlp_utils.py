@@ -384,3 +384,70 @@ def analyze_application_cv(application):
     application.cv_extracted_at = timezone.now()
     application.save()
     return application
+
+
+def get_student_skills(student):
+    """Collect normalized unique skills from student's profile, CV, and analyzed applications."""
+    skills = []
+    seen = set()
+
+    def _add(skill_list):
+        for s in skill_list:
+            clean = s.strip()
+            if clean and clean.lower() not in seen:
+                seen.add(clean.lower())
+                skills.append(clean)
+
+    if getattr(student, "skills", ""):
+        _add(student.skills.split(","))
+
+    # Include skills already extracted from any previous application
+    for app in student.applications.exclude(extracted_skills=""):
+        _add(app.get_extracted_skills_list())
+
+    # If still empty and student has an uploaded resume, extract from it
+    if not skills and student.resume and hasattr(student.resume, "path") and os.path.exists(student.resume.path):
+        text = extract_text_from_file(student.resume.path)
+        if text:
+            _add(_extract_skills(text))
+
+    return skills
+
+
+def recommend_jobs_for_student(student, jobs_qs, limit=4):
+    """Return jobs ranked by skill overlap with the student's skills."""
+    student_skills = get_student_skills(student)
+    if not student_skills:
+        return []
+
+    student_skills_lower = [s.lower() for s in student_skills]
+    recommendations = []
+
+    for job in jobs_qs:
+        req_skills = job.get_skills_list()
+        if not req_skills:
+            continue
+
+        matched = []
+        missing = []
+        for req in req_skills:
+            req_lower = req.lower()
+            is_match = req_lower in student_skills_lower or any(
+                fuzz.token_set_ratio(req_lower, cs) >= 85 for cs in student_skills_lower
+            )
+            if is_match:
+                matched.append(req)
+            else:
+                missing.append(req)
+
+        if matched:
+            score = round((len(matched) / len(req_skills)) * 100.0, 1)
+            recommendations.append({
+                "job": job,
+                "score": score,
+                "matched_skills": matched,
+                "missing_skills": missing,
+            })
+
+    recommendations.sort(key=lambda item: (item["score"], len(item["matched_skills"])), reverse=True)
+    return recommendations[:limit]
