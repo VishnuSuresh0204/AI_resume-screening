@@ -1,0 +1,814 @@
+from collections import Counter
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from .models import UserAccount, Job, Application
+from .nlp_utils import analyze_application_cv
+
+
+def index(request):
+    if request.user.is_authenticated and request.user.role == 'company':
+        return redirect('/company/dashboard')
+    return render(request, "index.html")
+
+
+def about(request):
+    return render(request, 'about.html')
+
+
+def contact(request):
+    return render(request, 'contact.html')
+
+
+def student_register(request):
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        full_name = request.POST.get('full_name')
+        email = request.POST.get('email')
+        phone = request.POST.get('phone')
+        password = request.POST.get('password')
+        confirm_password = request.POST.get('confirm_password')
+
+        if username and full_name and email and phone and password and confirm_password:
+            if len(password) < 8:
+                messages.error(request, 'Password must be at least 8 characters long.')
+                return render(request, 'student/register.html')
+
+            if password != confirm_password:
+                messages.error(request, 'Passwords do not match!')
+                return render(request, 'student/register.html')
+
+            if '@' not in email:
+                messages.error(request, 'Email must contain "@" symbol.')
+                return render(request, 'student/register.html')
+
+            if not phone.isdigit() or len(phone) != 10:
+                messages.error(request, 'Phone must be exactly 10 digits.')
+                return render(request, 'student/register.html')
+
+            if UserAccount.objects.filter(username=username).exists():
+                messages.error(request, 'Username already exists. Please choose a different one.')
+                return render(request, 'student/register.html')
+
+            if UserAccount.objects.filter(email=email).exists():
+                messages.error(request, 'Email is already registered. Please use a different email or login.')
+                return render(request, 'student/register.html')
+
+            try:
+                UserAccount.objects.create_user(
+                    username=username,
+                    password=password,
+                    full_name=full_name,
+                    email=email,
+                    phone=phone,
+                    role='student',
+                    visible_password=password
+                )
+                messages.success(request, 'Registration successful. Please login.')
+                return redirect('login')
+            except Exception as e:
+                messages.error(request, f'Error during registration: {str(e)}')
+                return render(request, 'student/register.html')
+
+    return render(request, 'student/register.html')
+
+
+def company_register(request):
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        full_name = request.POST.get('full_name')
+        email = request.POST.get('email')
+        phone = request.POST.get('phone')
+        password = request.POST.get('password')
+        confirm_password = request.POST.get('confirm_password')
+
+        if username and full_name and email and phone and password and confirm_password:
+            if len(password) < 8:
+                messages.error(request, 'Password must be at least 8 characters long.')
+                return render(request, 'company/register.html')
+
+            if password != confirm_password:
+                messages.error(request, 'Passwords do not match!')
+                return render(request, 'company/register.html')
+
+            if '@' not in email:
+                messages.error(request, 'Email must contain "@" symbol.')
+                return render(request, 'company/register.html')
+
+            if not phone.isdigit() or len(phone) != 10:
+                messages.error(request, 'Phone must be exactly 10 digits.')
+                return render(request, 'company/register.html')
+
+            if UserAccount.objects.filter(username=username).exists():
+                messages.error(request, 'Username already exists. Please choose a different one.')
+                return render(request, 'company/register.html')
+
+            if UserAccount.objects.filter(email=email).exists():
+                messages.error(request, 'Email is already registered. Please use a different email or login.')
+                return render(request, 'company/register.html')
+
+            try:
+                UserAccount.objects.create_user(
+                    username=username,
+                    password=password,
+                    full_name=full_name,
+                    email=email,
+                    phone=phone,
+                    role='company',
+                    is_active=False,
+                    visible_password=password
+                )
+                messages.success(request, 'Registration successful. Please wait for admin approval before logging in.')
+                return redirect('login')
+            except Exception as e:
+                messages.error(request, f'Error during registration: {str(e)}')
+                return render(request, 'company/register.html')
+
+    return render(request, 'company/register.html')
+
+
+def login_view(request):
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+
+        user = authenticate(request, username=username, password=password)
+
+        if user is not None:
+            if user.role == "company" and not user.is_active:
+                messages.error(request, "Your company account is pending admin approval.")
+                return redirect('/login')
+
+            login(request, user)
+
+            if user.role == 'student':
+                return redirect('/student/dashboard')
+            elif user.role == 'company':
+                return redirect('/company/dashboard')
+            elif user.role == 'admin':
+                return redirect('/customadmin/dashboard/')
+        else:
+            messages.error(request, 'Invalid username or password')
+
+    return render(request, 'login.html')
+
+
+def logout_view(request):
+    logout(request)
+    return redirect('/')
+
+
+def adminpg(request):
+    return render(request, 'admin/admin.html')
+
+
+def clgreject(request):
+    return render(request, 'admin/clgreject.html')
+
+
+def clgapprove(request):
+    return render(request, 'admin/clgapprove.html')
+
+
+def addquestions(request):
+    return render(request, 'admin/addquestions.html')
+
+
+def student_dashboard(request):
+    return render(request, 'student/dashboard.html')
+
+
+@login_required(login_url='/login')
+def company_dashboard(request):
+    if request.user.role != "company":
+        return redirect('/login')
+
+    if not request.user.is_active:
+        messages.error(request, "Your company account is pending admin approval.")
+        return redirect('/login')
+
+    total_jobs = Job.objects.filter(company=request.user).count()
+    total_applicants = Application.objects.filter(job__company=request.user).count()
+    shortlisted_count = Application.objects.filter(job__company=request.user, status='Shortlisted').count()
+
+    return render(request, 'company/dashboard.html', {
+        'total_jobs': total_jobs,
+        'total_applicants': total_applicants,
+        'shortlisted_count': shortlisted_count,
+    })
+
+
+def add_job(request):
+    if not request.user.is_authenticated or request.user.role != 'company':
+        return redirect('/login')
+
+    if request.method == 'POST':
+        title = request.POST.get('title', '').strip()
+        description = request.POST.get('description', '').strip()
+        skills = request.POST.get('skills', '').strip()
+        qualification = request.POST.get('qualification', '').strip()
+        experience = request.POST.get('experience', '').strip()
+        location = request.POST.get('location', 'Remote').strip()
+        job_type = request.POST.get('job_type', 'Full-Time').strip()
+        application_deadline = request.POST.get('application_deadline', '').strip()
+
+        if title and description and skills and qualification and experience and location and job_type and application_deadline:
+            Job.objects.create(
+                title=title,
+                description=description,
+                skills=skills,
+                qualification=qualification,
+                experience=experience,
+                location=location,
+                job_type=job_type,
+                application_deadline=application_deadline,
+                company=request.user
+            )
+            messages.success(request, 'Job posted successfully!')
+            return redirect('/company/jobs')
+        else:
+            messages.error(request, 'Please fill in all required fields.')
+
+    return render(request, 'company/add_internship.html', {
+        'job_types': Job.JOB_TYPE_CHOICES
+    })
+
+
+def company_jobs(request):
+    if not request.user.is_authenticated or request.user.role != 'company':
+        return redirect('/login')
+
+    jobs = Job.objects.filter(company=request.user).order_by('-created_at')
+    return render(request, 'company/internships.html', {'jobs': jobs})
+
+
+def upload_resume(request):
+    if not request.user.is_authenticated or request.user.role != 'student':
+        return redirect('/login')
+
+    if request.method == 'POST':
+        if 'resume' in request.FILES:
+            request.user.resume = request.FILES['resume']
+            request.user.save()
+            messages.success(request, 'Resume uploaded successfully!')
+            return redirect('/student/dashboard')
+        else:
+            messages.error(request, 'Please select a resume file')
+
+    return render(request, 'student/upload_resume.html')
+
+
+def view_jobs(request):
+    search_title = request.GET.get('title', '').strip()
+    search_location = request.GET.get('location', '').strip()
+    search_type = request.GET.get('job_type', '').strip()
+
+    jobs = Job.objects.all().order_by('-created_at')
+
+    if search_title:
+        jobs = jobs.filter(title__icontains=search_title)
+
+    if search_location:
+        jobs = jobs.filter(location__icontains=search_location)
+
+    if search_type:
+        jobs = jobs.filter(job_type__iexact=search_type)
+
+    applied_jobs = []
+    if request.user.is_authenticated and request.user.role == 'student':
+        applied_jobs = Application.objects.filter(student=request.user).values_list('job_id', flat=True)
+
+    return render(request, 'student/internships.html', {
+        'jobs': jobs,
+        'applied_jobs': applied_jobs,
+        'job_types': Job.JOB_TYPE_CHOICES,
+    })
+
+
+def job_detail(request, id):
+    job = get_object_or_404(Job, id=id)
+
+    has_applied = False
+    if request.user.is_authenticated and request.user.role == 'student':
+        has_applied = Application.objects.filter(student=request.user, job=job).exists()
+
+    return render(request, 'student/internship_detail.html', {
+        'job': job,
+        'has_applied': has_applied,
+        'skills': job.get_skills_list(),
+    })
+
+
+def apply_job(request, id):
+    if not request.user.is_authenticated or request.user.role != 'student':
+        return redirect('/login')
+
+    job = get_object_or_404(Job, id=id)
+
+    if not request.user.resume:
+        messages.warning(request, 'Please upload your resume before applying for jobs.')
+        return redirect('/student/uploadresume')
+
+    if Application.objects.filter(student=request.user, job=job).exists():
+        messages.error(request, 'You have already applied for this job.')
+        return redirect('/jobs')
+
+    app = Application.objects.create(
+        student=request.user,
+        job=job,
+        name=request.user.full_name,
+        email=request.user.email,
+        phone=request.user.phone,
+        resume=request.user.resume
+    )
+    analyze_application_cv(app)
+
+    messages.success(request, 'Application submitted successfully!')
+    return redirect('/jobs')
+
+
+def student_applied(request):
+    if not request.user.is_authenticated or request.user.role != 'student':
+        return redirect('/login')
+
+    applications = Application.objects.filter(student=request.user).select_related('job', 'job__company').order_by('-applied_at')
+    return render(request, 'student/applied.html', {'applications': applications})
+
+
+@login_required(login_url='/login')
+def view_single_job(request, id):
+    if not request.user.is_authenticated or request.user.role != 'company':
+        messages.error(request, 'You do not have permission to view this page.')
+        return redirect('/login')
+
+    try:
+        job = Job.objects.get(id=id, company=request.user)
+        applications = Application.objects.filter(job=job).order_by('-match_percentage', '-applied_at')
+        skills_list = job.get_skills_list()
+
+        return render(request, 'company/view_internship.html', {
+            'job': job,
+            'applications': applications,
+            'skills': skills_list,
+        })
+
+    except Job.DoesNotExist:
+        messages.error(request, 'Job not found or you do not have permission to view it.')
+        return redirect('/company/jobs')
+
+
+@login_required(login_url='/login')
+def edit_job(request, id):
+    if not request.user.is_authenticated or request.user.role != 'company':
+        messages.error(request, 'You do not have permission to edit jobs.')
+        return redirect('/login')
+
+    try:
+        job = Job.objects.get(id=id, company=request.user)
+
+        if request.method == 'POST':
+            title = request.POST.get('title', '').strip()
+            description = request.POST.get('description', '').strip()
+            skills = request.POST.get('skills', '').strip()
+            qualification = request.POST.get('qualification', '').strip()
+            experience = request.POST.get('experience', '').strip()
+            location = request.POST.get('location', 'Remote').strip()
+            job_type = request.POST.get('job_type', 'Full-Time').strip()
+            application_deadline = request.POST.get('application_deadline', '').strip()
+
+            if title and description and skills and qualification and experience and location and job_type and application_deadline:
+                job.title = title
+                job.description = description
+                job.skills = skills
+                job.qualification = qualification
+                job.experience = experience
+                job.location = location
+                job.job_type = job_type
+                job.application_deadline = application_deadline
+                job.save()
+                messages.success(request, 'Job updated successfully!')
+                return redirect('view_company_job', id=job.id)
+            else:
+                messages.error(request, 'Please fill in all required fields.')
+
+        return render(request, 'company/edit_internship.html', {
+            'job': job,
+            'job_types': Job.JOB_TYPE_CHOICES,
+        })
+
+    except Job.DoesNotExist:
+        messages.error(request, 'Job not found or you do not have permission to edit it.')
+        return redirect('/company/jobs')
+
+
+@login_required(login_url='/login')
+def delete_job(request, id):
+    if not request.user.is_authenticated or request.user.role != 'company':
+        messages.error(request, 'You do not have permission to delete jobs.')
+        return redirect('/login')
+
+    try:
+        job = Job.objects.get(id=id, company=request.user)
+        job.delete()
+        messages.success(request, 'Job deleted successfully!')
+    except Job.DoesNotExist:
+        messages.error(request, 'Job not found or you do not have permission to delete it.')
+
+    return redirect('/company/jobs')
+
+
+@login_required(login_url='/login')
+def apply_form(request, id):
+    if request.user.role != "student":
+        return redirect('/login')
+
+    job = get_object_or_404(Job, id=id)
+
+    if Application.objects.filter(student=request.user, job=job).exists():
+        messages.info(request, "You have already applied for this job.")
+        return redirect('/student/applied')
+
+    if request.method == "POST":
+        name = request.POST.get('name', '').strip()
+        email = request.POST.get('email', '').strip()
+        phone = request.POST.get('phone', '').strip()
+        address = request.POST.get('address', '').strip()
+        resume = request.FILES.get('resume') or request.user.resume
+
+        if not name:
+            messages.error(request, "Name is missing.")
+            return redirect(f"/apply/{id}")
+
+        if not resume:
+            messages.error(request, "Please upload your CV / Resume.")
+            return redirect(f"/apply/{id}")
+
+        app = Application.objects.create(
+            student=request.user,
+            job=job,
+            name=name,
+            email=email,
+            phone=phone,
+            address=address,
+            resume=resume,
+        )
+        analyze_application_cv(app)
+
+        messages.success(request, "Application submitted and CV analyzed successfully!")
+        return redirect('/student/applied')
+
+    return render(request, 'student/apply_form.html', {
+        'job': job,
+        'student': request.user
+    })
+
+
+@login_required(login_url='/login')
+def company_applicants(request):
+    if not request.user.is_authenticated or request.user.role != "company":
+        messages.error(request, "You need to be logged in as a company to view applicants.")
+        return redirect('login')
+
+    company_jobs_qs = Job.objects.filter(company=request.user).order_by('-created_at')
+    selected_job_id = request.GET.get('job_id', '').strip()
+    selected_status = request.GET.get('status', '').strip()
+
+    applications = Application.objects.filter(job__company=request.user).select_related('student', 'job')
+
+    if selected_job_id:
+        applications = applications.filter(job_id=selected_job_id)
+    if selected_status:
+        applications = applications.filter(status=selected_status)
+
+    applications = applications.order_by('-match_percentage', '-applied_at')
+
+    return render(request, 'company/applicants.html', {
+        'applications': applications,
+        'company_jobs': company_jobs_qs,
+        'selected_job_id': selected_job_id,
+        'selected_status': selected_status,
+        'status_choices': Application.STATUS_CHOICES,
+    })
+
+
+@login_required(login_url='/login')
+def company_job_ranking(request, id):
+    if not request.user.is_authenticated or request.user.role != "company":
+        messages.error(request, "You need to be logged in as a company to view rankings.")
+        return redirect('login')
+
+    job = get_object_or_404(Job, id=id, company=request.user)
+    applications = Application.objects.filter(job=job).select_related('student').order_by('-match_percentage', '-applied_at')
+
+    # Compute job-level skill gap summary across all applicants
+    missing_counter = Counter()
+    for app in applications:
+        if not app.cv_extracted_at and (app.resume or app.student.resume):
+            analyze_application_cv(app)
+        for skill in app.get_missing_skills_list():
+            missing_counter[skill] += 1
+
+    # Re-fetch sorted after any auto-analysis
+    applications = Application.objects.filter(job=job).select_related('student').order_by('-match_percentage', '-applied_at')
+
+    skill_gap_summary = [
+        {
+            'skill': skill,
+            'missing_count': count,
+            'total_applicants': applications.count(),
+            'gap_percent': round((count / applications.count()) * 100, 1) if applications.count() else 0,
+        }
+        for skill, count in missing_counter.most_common()
+    ]
+
+    shortlisted_count = applications.filter(status='Shortlisted').count()
+
+    return render(request, 'company/job_ranking.html', {
+        'job': job,
+        'applications': applications,
+        'required_skills': job.get_skills_list(),
+        'skill_gap_summary': skill_gap_summary,
+        'shortlisted_count': shortlisted_count,
+    })
+
+
+@login_required(login_url='/login')
+def extract_applicant_cv(request, app_id):
+    if not request.user.is_authenticated or request.user.role != "company":
+        return redirect('login')
+
+    application = get_object_or_404(Application, id=app_id, job__company=request.user)
+    analyze_application_cv(application)
+    messages.success(
+        request,
+        f"CV analyzed for {application.extracted_name or application.name}: {application.match_percentage}% match."
+    )
+    next_url = request.GET.get('next') or request.META.get('HTTP_REFERER') or f"/company/job/{application.job.id}/ranking/"
+    return redirect(next_url)
+
+
+@login_required(login_url='/login')
+def extract_all_job_cvs(request, id):
+    if not request.user.is_authenticated or request.user.role != "company":
+        return redirect('login')
+
+    job = get_object_or_404(Job, id=id, company=request.user)
+    applications = Application.objects.filter(job=job)
+    for app in applications:
+        analyze_application_cv(app)
+
+    messages.success(request, f"Extracted and ranked {applications.count()} applicant CV(s) for {job.title}.")
+    return redirect('company_job_ranking', id=job.id)
+
+
+@login_required(login_url='/login')
+def quick_update_status(request, app_id):
+    if not request.user.is_authenticated or request.user.role != "company":
+        return redirect('login')
+
+    application = get_object_or_404(Application, id=app_id, job__company=request.user)
+    if request.method == 'POST':
+        new_status = request.POST.get('status')
+        if new_status in ['Applied', 'Under Review', 'Shortlisted', 'Accepted', 'Rejected']:
+            application.status = new_status
+            application.save()
+            messages.success(request, f"{application.extracted_name or application.name} marked as {new_status}.")
+        else:
+            messages.error(request, "Invalid status.")
+
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or 'company_applicants'
+    return redirect(next_url)
+
+
+@login_required(login_url='/login')
+def update_application_status(request, app_id):
+    if not request.user.is_authenticated or request.user.role != "company":
+        messages.error(request, "You don't have permission to access this page.")
+        return redirect('login')
+
+    try:
+        application = Application.objects.select_related('job').get(id=app_id, job__company=request.user)
+    except Application.DoesNotExist:
+        messages.error(request, "Application not found or you don't have permission to view it.")
+        return redirect('company_applicants')
+
+    if request.method == 'POST':
+        new_status = request.POST.get('status')
+        if new_status in ['Applied', 'Under Review', 'Shortlisted', 'Accepted', 'Rejected']:
+            application.status = new_status
+            application.save()
+            messages.success(request, 'Application status updated successfully.')
+            return redirect('company_applicants')
+        else:
+            messages.error(request, 'Invalid status selected.')
+
+    return render(request, 'company/update_status.html', {
+        'application': application
+    })
+
+
+@login_required(login_url='/login')
+def student_profile_edit(request):
+    if request.user.role != 'student':
+        messages.error(request, 'You do not have permission to access this page.')
+        return redirect('/')
+
+    student = request.user
+
+    if request.method == 'POST':
+        full_name = request.POST.get('full_name')
+        email = request.POST.get('email')
+        phone = request.POST.get('phone')
+
+        if full_name:
+            student.full_name = full_name
+        if email:
+            student.email = email
+        if phone:
+            student.phone = phone
+
+        if request.FILES.get('resume'):
+            if student.resume:
+                student.resume.delete(save=False)
+            student.resume = request.FILES['resume']
+
+        student.save()
+        messages.success(request, "Profile updated successfully!")
+        return redirect('student_profile')
+
+    return render(request, 'student/edit_profile.html', {
+        'student': student
+    })
+
+
+@login_required(login_url='/login')
+def student_profile(request):
+    if request.user.role != "student":
+        return redirect('/login')
+
+    return render(request, 'student/profile.html', {
+        'student': request.user
+    })
+
+
+def admin_dashboard(request):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return redirect('/admin/login/')
+
+    students_count = UserAccount.objects.filter(role='student').count()
+    companies_count = UserAccount.objects.filter(role='company').count()
+    active_jobs = Job.objects.filter(company__is_active=True).count()
+    applications_count = Application.objects.count()
+
+    recent_jobs = Job.objects.select_related('company').order_by('-created_at')[:5]
+    recent_applications = Application.objects.select_related('student', 'job').order_by('-applied_at')[:5]
+
+    context = {
+        'students_count': students_count,
+        'companies_count': companies_count,
+        'active_jobs': active_jobs,
+        'applications_count': applications_count,
+        'recent_jobs': recent_jobs,
+        'recent_applications': recent_applications,
+    }
+
+    return render(request, 'customadmin/dashboard.html', context)
+
+
+@login_required(login_url='/login')
+def admin_manage_students(request):
+    if not request.user.is_authenticated or request.user.role != 'admin':
+        messages.error(request, 'You do not have permission to access this page.')
+        return redirect('/admin/login/')
+
+    students = UserAccount.objects.filter(role='student').order_by('-date_joined')
+    return render(request, 'customadmin/manage_students.html', {'students': students})
+
+
+@login_required(login_url='/login')
+def admin_activate_student(request, id):
+    if not request.user.is_authenticated or request.user.role != 'admin':
+        messages.error(request, 'You do not have permission to perform this action.')
+        return redirect('/admin/login/')
+
+    try:
+        student = UserAccount.objects.get(id=id, role='student')
+        student.is_active = True
+        student.save()
+        messages.success(request, f'Candidate {student.username} has been activated successfully.')
+    except UserAccount.DoesNotExist:
+        messages.error(request, 'Candidate not found.')
+
+    return redirect('admin_manage_students')
+
+
+@login_required(login_url='/login')
+def admin_deactivate_student(request, id):
+    if not request.user.is_authenticated or request.user.role != 'admin':
+        messages.error(request, 'You do not have permission to perform this action.')
+        return redirect('/admin/login/')
+
+    try:
+        student = UserAccount.objects.get(id=id, role='student')
+        student.is_active = False
+        student.save()
+        messages.success(request, f'Candidate {student.username} has been deactivated successfully.')
+    except UserAccount.DoesNotExist:
+        messages.error(request, 'Candidate not found.')
+
+    return redirect('admin_manage_students')
+
+
+@login_required(login_url='/login')
+def admin_delete_student(request, id):
+    if not request.user.is_authenticated or request.user.role != 'admin':
+        messages.error(request, 'You do not have permission to perform this action.')
+        return redirect('/admin/login/')
+
+    try:
+        student = UserAccount.objects.get(id=id, role='student')
+        username = student.username
+        student.delete()
+        messages.success(request, f'Candidate {username} has been deleted successfully.')
+    except UserAccount.DoesNotExist:
+        messages.error(request, 'Candidate not found.')
+
+    return redirect('admin_manage_students')
+
+
+@login_required
+def admin_manage_jobs(request):
+    if not request.user.is_authenticated or request.user.role != 'admin':
+        return redirect('/login')
+
+    jobs = Job.objects.select_related('company').all().order_by('-created_at')
+    active_companies = Job.objects.values('company').distinct().count()
+
+    return render(request, 'customadmin/internships.html', {
+        'jobs': jobs,
+        'active_companies': active_companies,
+    })
+
+
+@login_required
+def admin_manage_companies(request):
+    if not request.user.is_authenticated or request.user.role != 'admin':
+        return redirect('/login')
+
+    companies = UserAccount.objects.filter(role='company')
+
+    total_companies = companies.count()
+    active_companies = companies.filter(is_active=True).count()
+    pending_companies = companies.filter(is_active=False).count()
+
+    return render(request, 'customadmin/companies.html', {
+        'companies': companies,
+        'total_companies': total_companies,
+        'active_companies': active_companies,
+        'pending_companies': pending_companies,
+    })
+
+
+@login_required(login_url='/login')
+def admin_approve_company(request, id):
+    if request.user.role != "admin":
+        return redirect('/')
+
+    company = UserAccount.objects.get(id=id, role="company")
+    company.is_active = True
+    company.save()
+
+    messages.success(request, "Company approved successfully!")
+    return redirect('/customadmin/companies/')
+
+
+@login_required(login_url='/login')
+def admin_reject_company(request, id):
+    if request.user.role != "admin":
+        return redirect('/')
+
+    company = UserAccount.objects.get(id=id, role="company")
+    company.delete()
+
+    messages.error(request, "Company rejected and removed from the system.")
+    return redirect('/customadmin/companies/')
+
+
+def browse_jobs(request):
+    search_title = request.GET.get('title', '').strip()
+    search_location = request.GET.get('location', '').strip()
+
+    jobs = Job.objects.all()
+
+    if search_title:
+        jobs = jobs.filter(title__icontains=search_title)
+
+    if search_location:
+        jobs = jobs.filter(location__icontains=search_location)
+
+    return render(request, 'browse/browse.html', {
+        'jobs': jobs,
+        'search_title': search_title,
+        'search_location': search_location
+    })
