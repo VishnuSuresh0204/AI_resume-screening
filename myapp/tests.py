@@ -1,8 +1,8 @@
 from datetime import date, timedelta
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, Client
-from .models import UserAccount, Job, Application
-from .nlp_utils import extract_cv_details, calculate_job_match, analyze_application_cv
+from .models import UserAccount, Job, Application, Notification
+from .nlp_utils import extract_cv_details, calculate_job_match, analyze_application_cv, recommend_jobs_for_student
 
 
 class JobPortalNLPTests(TestCase):
@@ -108,3 +108,83 @@ class JobPortalNLPTests(TestCase):
         self.assertEqual(shortlist_resp.status_code, 302)
         app1.refresh_from_db()
         self.assertEqual(app1.status, 'Shortlisted')
+
+    def test_student_profile_view_and_edit(self):
+        client = Client()
+        client.force_login(self.candidate1)
+
+        resp = client.post('/student/profile/edit/', {
+            'full_name': 'Alice Updated',
+            'email': 'alice.new@example.com',
+            'phone': '9123456789',
+            'address': 'Kochi, Kerala',
+            'qualification': 'B.Tech CS',
+            'experience': '2 years',
+            'skills': 'Python, Django, SQL',
+        })
+        self.assertEqual(resp.status_code, 302)
+
+        profile_resp = client.get('/student/profile/')
+        self.assertEqual(profile_resp.status_code, 200)
+        self.assertContains(profile_resp, 'Alice Updated')
+        self.assertContains(profile_resp, 'Kochi, Kerala')
+        self.assertContains(profile_resp, 'B.Tech CS')
+        self.assertContains(profile_resp, 'Django')
+
+    def test_job_filtering_recommendations_and_notifications(self):
+        self.candidate1.skills = 'Python, Django, Docker'
+        self.candidate1.save()
+
+        other_job = Job.objects.create(
+            title='HR Manager',
+            description='Manage recruitment.',
+            skills='Communication, Recruitment',
+            qualification='MBA',
+            experience='2 years',
+            location='Kochi',
+            job_type='Remote',
+            application_deadline=date.today() + timedelta(days=20),
+            company=self.company,
+        )
+
+        client = Client()
+        client.force_login(self.candidate1)
+
+        # Filter by skills, location, and job_type
+        filter_resp = client.get('/jobs', {
+            'skills': 'Python',
+            'location': 'Bangalore',
+            'job_type': 'Full-Time',
+        })
+        self.assertEqual(filter_resp.status_code, 200)
+        jobs_list = list(filter_resp.context['jobs'])
+        self.assertIn(self.job, jobs_list)
+        self.assertNotIn(other_job, jobs_list)
+
+        # Skill-based recommendation
+        recs = recommend_jobs_for_student(self.candidate1, Job.objects.all())
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(recs[0]['job'].id, self.job.id)
+        self.assertGreater(recs[0]['score'], 50.0)
+
+        # Notification created when company posts a new matching job
+        client.force_login(self.company)
+        post_resp = client.post('/company/addjob', {
+            'title': 'Senior Django Engineer',
+            'description': 'Lead Django services.',
+            'skills': 'Python, Django',
+            'qualification': 'B.Tech',
+            'experience': '3 years',
+            'location': 'Remote',
+            'job_type': 'Remote',
+            'application_deadline': (date.today() + timedelta(days=15)).isoformat(),
+        })
+        self.assertEqual(post_resp.status_code, 302)
+        self.assertTrue(
+            Notification.objects.filter(user=self.candidate1, title__icontains='Senior Django Engineer').exists()
+        )
+
+        client.force_login(self.candidate1)
+        notif_resp = client.get('/notifications/')
+        self.assertEqual(notif_resp.status_code, 200)
+        self.assertContains(notif_resp, 'Senior Django Engineer')
