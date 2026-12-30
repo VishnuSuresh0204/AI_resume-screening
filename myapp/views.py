@@ -1,10 +1,11 @@
 from collections import Counter
+from django.db.models import Q
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from .models import UserAccount, Job, Application
-from .nlp_utils import analyze_application_cv
+from .models import UserAccount, Job, Application, Notification
+from .nlp_utils import analyze_application_cv, get_student_skills, recommend_jobs_for_student
 
 
 def index(request):
@@ -176,7 +177,18 @@ def addquestions(request):
 
 
 def student_dashboard(request):
-    return render(request, 'student/dashboard.html')
+    recommended_jobs = []
+    student_skills = []
+    if request.user.is_authenticated and request.user.role == 'student':
+        applied_ids = Application.objects.filter(student=request.user).values_list('job_id', flat=True)
+        open_jobs = Job.objects.exclude(id__in=applied_ids).select_related('company').order_by('-created_at')
+        student_skills = get_student_skills(request.user)
+        recommended_jobs = recommend_jobs_for_student(request.user, open_jobs, limit=4)
+
+    return render(request, 'student/dashboard.html', {
+        'recommended_jobs': recommended_jobs,
+        'student_skills': student_skills,
+    })
 
 
 @login_required(login_url='/login')
@@ -214,7 +226,7 @@ def add_job(request):
         application_deadline = request.POST.get('application_deadline', '').strip()
 
         if title and description and skills and qualification and experience and location and job_type and application_deadline:
-            Job.objects.create(
+            new_job = Job.objects.create(
                 title=title,
                 description=description,
                 skills=skills,
@@ -225,6 +237,23 @@ def add_job(request):
                 application_deadline=application_deadline,
                 company=request.user
             )
+            # Notify candidates (with tailored skill-match alert when skills overlap)
+            req_skills_lower = {s.lower() for s in new_job.get_skills_list()}
+            for cand in UserAccount.objects.filter(role='student', is_active=True):
+                cand_skills = {s.lower() for s in get_student_skills(cand)}
+                overlap = req_skills_lower & cand_skills
+                if overlap:
+                    notif_title = f"Skill Match Alert: {new_job.title}"
+                    notif_msg = f"{request.user.full_name} posted a {new_job.job_type} role in {new_job.location} matching your skills ({', '.join(sorted(overlap))})."
+                else:
+                    notif_title = f"New Job Posted: {new_job.title}"
+                    notif_msg = f"{request.user.full_name} posted a new {new_job.job_type} job in {new_job.location}."
+                Notification.objects.create(
+                    user=cand,
+                    title=notif_title,
+                    message=notif_msg,
+                    link=f"/job/{new_job.id}",
+                )
             messages.success(request, 'Job posted successfully!')
             return redirect('/company/jobs')
         else:
@@ -261,13 +290,22 @@ def upload_resume(request):
 
 def view_jobs(request):
     search_title = request.GET.get('title', '').strip()
+    search_skills = request.GET.get('skills', '').strip()
     search_location = request.GET.get('location', '').strip()
     search_type = request.GET.get('job_type', '').strip()
 
-    jobs = Job.objects.all().order_by('-created_at')
+    jobs = Job.objects.all().select_related('company').order_by('-created_at')
 
     if search_title:
         jobs = jobs.filter(title__icontains=search_title)
+
+    if search_skills:
+        skill_terms = [s.strip() for s in search_skills.split(',') if s.strip()]
+        skill_q = Q()
+        for term in skill_terms:
+            skill_q |= Q(skills__icontains=term)
+        if skill_q:
+            jobs = jobs.filter(skill_q)
 
     if search_location:
         jobs = jobs.filter(location__icontains=search_location)
@@ -276,12 +314,16 @@ def view_jobs(request):
         jobs = jobs.filter(job_type__iexact=search_type)
 
     applied_jobs = []
+    recommended_jobs = []
     if request.user.is_authenticated and request.user.role == 'student':
-        applied_jobs = Application.objects.filter(student=request.user).values_list('job_id', flat=True)
+        applied_jobs = list(Application.objects.filter(student=request.user).values_list('job_id', flat=True))
+        open_jobs = Job.objects.exclude(id__in=applied_jobs).select_related('company').order_by('-created_at')
+        recommended_jobs = recommend_jobs_for_student(request.user, open_jobs, limit=4)
 
     return render(request, 'student/internships.html', {
         'jobs': jobs,
         'applied_jobs': applied_jobs,
+        'recommended_jobs': recommended_jobs,
         'job_types': Job.JOB_TYPE_CHOICES,
     })
 
@@ -323,6 +365,12 @@ def apply_job(request, id):
         resume=request.user.resume
     )
     analyze_application_cv(app)
+    Notification.objects.create(
+        user=job.company,
+        title=f"New Applicant for {job.title}",
+        message=f"{app.extracted_name or app.name} applied ({app.match_percentage}% match).",
+        link=f"/company/job/{job.id}/ranking/",
+    )
 
     messages.success(request, 'Application submitted successfully!')
     return redirect('/jobs')
@@ -454,6 +502,12 @@ def apply_form(request, id):
             resume=resume,
         )
         analyze_application_cv(app)
+        Notification.objects.create(
+            user=job.company,
+            title=f"New Applicant for {job.title}",
+            message=f"{app.extracted_name or app.name} applied ({app.match_percentage}% match).",
+            link=f"/company/job/{job.id}/ranking/",
+        )
 
         messages.success(request, "Application submitted and CV analyzed successfully!")
         return redirect('/student/applied')
@@ -573,6 +627,12 @@ def quick_update_status(request, app_id):
         if new_status in ['Applied', 'Under Review', 'Shortlisted', 'Accepted', 'Rejected']:
             application.status = new_status
             application.save()
+            Notification.objects.create(
+                user=application.student,
+                title=f"Application Status: {new_status}",
+                message=f"Your application for {application.job.title} at {application.job.company.full_name} is now {new_status}.",
+                link="/student/applied",
+            )
             messages.success(request, f"{application.extracted_name or application.name} marked as {new_status}.")
         else:
             messages.error(request, "Invalid status.")
@@ -598,6 +658,12 @@ def update_application_status(request, app_id):
         if new_status in ['Applied', 'Under Review', 'Shortlisted', 'Accepted', 'Rejected']:
             application.status = new_status
             application.save()
+            Notification.objects.create(
+                user=application.student,
+                title=f"Application Status: {new_status}",
+                message=f"Your application for {application.job.title} at {application.job.company.full_name} is now {new_status}.",
+                link="/student/applied",
+            )
             messages.success(request, 'Application status updated successfully.')
             return redirect('company_applicants')
         else:
@@ -617,9 +683,13 @@ def student_profile_edit(request):
     student = request.user
 
     if request.method == 'POST':
-        full_name = request.POST.get('full_name')
-        email = request.POST.get('email')
-        phone = request.POST.get('phone')
+        full_name = request.POST.get('full_name', '').strip()
+        email = request.POST.get('email', '').strip()
+        phone = request.POST.get('phone', '').strip()
+        address = request.POST.get('address', '').strip()
+        qualification = request.POST.get('qualification', '').strip()
+        experience = request.POST.get('experience', '').strip()
+        skills = request.POST.get('skills', '').strip()
 
         if full_name:
             student.full_name = full_name
@@ -627,6 +697,15 @@ def student_profile_edit(request):
             student.email = email
         if phone:
             student.phone = phone
+        student.address = address
+        student.qualification = qualification
+        student.experience = experience
+        student.skills = skills
+
+        if request.FILES.get('profile_image'):
+            if student.profile_image:
+                student.profile_image.delete(save=False)
+            student.profile_image = request.FILES['profile_image']
 
         if request.FILES.get('resume'):
             if student.resume:
@@ -647,8 +726,15 @@ def student_profile(request):
     if request.user.role != "student":
         return redirect('/login')
 
+    applications = Application.objects.filter(student=request.user).select_related('job')
+    skills_list = [s.strip() for s in request.user.skills.split(',') if s.strip()] if request.user.skills else []
+
     return render(request, 'student/profile.html', {
-        'student': request.user
+        'student': request.user,
+        'skills_list': skills_list,
+        'total_applied': applications.count(),
+        'shortlisted_count': applications.filter(status='Shortlisted').count(),
+        'accepted_count': applications.filter(status='Accepted').count(),
     })
 
 
@@ -797,18 +883,59 @@ def admin_reject_company(request, id):
 
 def browse_jobs(request):
     search_title = request.GET.get('title', '').strip()
+    search_skills = request.GET.get('skills', '').strip()
     search_location = request.GET.get('location', '').strip()
+    search_type = request.GET.get('job_type', '').strip()
 
-    jobs = Job.objects.all()
+    jobs = Job.objects.all().order_by('-created_at')
 
     if search_title:
         jobs = jobs.filter(title__icontains=search_title)
 
+    if search_skills:
+        skill_terms = [s.strip() for s in search_skills.split(',') if s.strip()]
+        skill_q = Q()
+        for term in skill_terms:
+            skill_q |= Q(skills__icontains=term)
+        if skill_q:
+            jobs = jobs.filter(skill_q)
+
     if search_location:
         jobs = jobs.filter(location__icontains=search_location)
 
-    return render(request, 'browse/browse.html', {
+    if search_type:
+        jobs = jobs.filter(job_type__iexact=search_type)
+
+    return render(request, 'browse.html', {
         'jobs': jobs,
         'search_title': search_title,
-        'search_location': search_location
+        'search_skills': search_skills,
+        'search_location': search_location,
+        'search_type': search_type,
+        'job_types': Job.JOB_TYPE_CHOICES,
     })
+
+
+@login_required(login_url='/login')
+def notifications_view(request):
+    notifications = Notification.objects.filter(user=request.user)
+    return render(request, 'notifications.html', {
+        'notifications': notifications,
+    })
+
+
+@login_required(login_url='/login')
+def mark_notification_read(request, notif_id):
+    notif = get_object_or_404(Notification, id=notif_id, user=request.user)
+    notif.is_read = True
+    notif.save()
+    if notif.link:
+        return redirect(notif.link)
+    return redirect('notifications')
+
+
+@login_required(login_url='/login')
+def mark_all_notifications_read(request):
+    Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+    messages.success(request, "All notifications marked as read.")
+    return redirect('notifications')
